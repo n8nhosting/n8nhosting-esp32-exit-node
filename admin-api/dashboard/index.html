@@ -275,6 +275,62 @@
   @media(max-width:720px){#app{background:none}.ov-range{width:100%}.ov-range button{flex:1;min-height:44px}.pipeline{grid-template-columns:minmax(0,1fr)}.pipeline li+li a::before{display:none}.top-users li{grid-template-columns:minmax(0,1fr) auto}.top-bar{grid-column:1/-1;grid-row:2}.fleet-tiles{grid-template-columns:minmax(0,1fr)}}
   @media(pointer:coarse){.ov-range button{min-height:44px}}
   @media(forced-colors:active){.fleet-marker .dot,.top-bar i{fill:CanvasText;background:CanvasText}}
+  /* 2026-12 · calmer rows (owner request). One filled action per surface (page header, dialog
+     confirm, drawer Assign); row actions are quiet, and "Assign board" is outlined only where a
+     user still needs a board. The Devices table shows a short health summary; PSRAM, flash and
+     the full report stay in the drawer. Phone cards keep every fact instead of hiding columns. */
+  button.attn{background:transparent;border:1px solid rgba(133,149,232,.6);color:#d3d9ff}
+  button.attn:hover{background:rgba(69,93,220,.16)}
+  button.sec:hover{border-color:#4a5573}
+  :is(.fleet-table,.users-table) .row-actions{flex-wrap:nowrap;align-items:center;gap:6px}
+  :is(.fleet-table,.users-table) .row-actions button{min-height:36px;padding:6px 12px;font-size:13px;font-weight:500}
+  :is(.fleet-table,.users-table) .row-actions button.more{min-width:36px;padding:6px 8px;display:inline-grid;place-items:center}
+  @media(pointer:coarse){:is(.fleet-table,.users-table) .row-actions button{min-height:44px}:is(.fleet-table,.users-table) .row-actions button.more{min-width:44px}}
+  .device-name{min-width:0}.device-meta{color:var(--muted);font-size:12px;margin-top:3px;line-height:1.5;overflow-wrap:anywhere}
+  .seat-count{white-space:nowrap}
+  .health-top{font-size:13px;margin-bottom:2px}.health-meters{display:grid;gap:1px}
+  .fleet-table td.health .micro{font-size:12px;margin-top:3px;line-height:1.5}
+  .fleet-table td.health .health-hint{font-size:12px;max-width:none}
+  .fleet-table .fw-cell .pill{margin-top:6px}.fleet-table .loc-cell .isp-brand{margin-top:4px}
+  /* a status that wraps inside a narrow cell reads as a tag, not a stretched oval */
+  .fleet-table .state-cell .pill,.fleet-table .fw-cell .pill{border-radius:7px}
+  .fleet-table .health-hint button{min-height:32px;padding:4px 10px;font-size:12px;font-weight:500}
+  @media(min-width:1181px){
+    .fleet-table td{padding-top:13px;padding-bottom:13px}
+    .fleet-table th:nth-child(1){width:22%}.fleet-table th:nth-child(2){width:12%}.fleet-table th:nth-child(3){width:12%}.fleet-table th:nth-child(4){width:13%}.fleet-table th:nth-child(5){width:19%}.fleet-table th:nth-child(6){width:11%}.fleet-table th:nth-child(7){width:11%}
+    .fleet-table .row-actions{flex-direction:row;justify-content:flex-end;align-items:center}
+  }
+  @media(max-width:720px){
+    /* Devices card: name + actions, state + seats, health, location + firmware */
+    .fleet-table tbody tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:14px 12px}
+    .fleet-table td:nth-child(n){display:block}
+    .fleet-table td:nth-child(1){grid-column:1/3;grid-row:1}
+    .fleet-table td:nth-child(7){grid-column:3;grid-row:1;align-self:start}
+    .fleet-table td:nth-child(7) .row-actions{justify-content:flex-end}
+    .fleet-table td:nth-child(2){grid-column:1;grid-row:2}
+    .fleet-table td:nth-child(3){grid-column:2/-1;grid-row:2}
+    .fleet-table td:nth-child(5){grid-column:1/-1;grid-row:3;padding-top:12px;border-top:1px solid var(--line)}
+    .fleet-table td:nth-child(4){grid-column:1;grid-row:4}
+    .fleet-table td:nth-child(6){grid-column:2/-1;grid-row:4}
+    .fleet-table .assign-board{min-width:0}
+    .fleet-table .health-meters{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px}
+    .fleet-table .meter{grid-template-columns:30px minmax(20px,1fr) auto;white-space:nowrap}
+    .fleet-table .seatbar{max-width:none}
+    /* Users card: name + status, usage + expiry, rate, board, actions */
+    .users-table tbody tr{grid-template-columns:minmax(0,1fr) auto;gap:12px 14px}
+    .users-table td:nth-child(1){grid-column:1;grid-row:1}
+    .users-table td:nth-child(2){grid-column:2;grid-row:1;justify-self:end}
+    .users-table td:nth-child(4){grid-column:1;grid-row:2}
+    .users-table td:nth-child(5){grid-column:2;grid-row:2;text-align:right}
+    .users-table td:nth-child(3){display:block;grid-column:1/-1;grid-row:3}
+    .users-table td:nth-child(3) .subline{display:inline;margin-left:8px}
+    .users-table td:nth-child(6){grid-column:1/-1;grid-row:4;padding-top:12px;border-top:1px solid var(--line)}
+    .users-table td:nth-child(7){grid-column:1/-1;grid-row:5}
+    .users-table .user-device{grid-template-columns:minmax(0,1fr) auto;align-items:center;max-width:none;gap:12px}
+    .users-table .usagebar{max-width:none}
+    .users-table .row-actions{justify-content:flex-start;flex-wrap:nowrap}
+    .users-table .row-actions button{flex:1}.users-table .row-actions button.more{flex:none}
+  }
 </style>
 </head>
 <body>
@@ -431,7 +487,7 @@ const i18n = {
   measure:'Measure speed', measuring:'Measuring speed\u2026', streamsActive:'streams active', stream1:'stream active', ipGroup:'IP', boards:'boards',
   justNow:'just now', minAgo:'min ago', hAgo:'h ago', dAgo:'d ago', capacityReason:'Capacity: ',
   slotMismatch:'slot not on broker', slotMismatchHint:'The broker routes this board differently from its saved slot/kind. Edit → Save sends it again.',
-  health:'Health', ram:'RAM', cpu:'CPU', flash:'Flash', free:'free', freeOf:'free of', lowWater:'lowest since boot',
+  health:'Health', uptime:'Up', ram:'RAM', cpu:'CPU', flash:'Flash', free:'free', freeOf:'free of', lowWater:'lowest since boot',
   cpuHint:'CPU load over the last 30 s, all cores', ramLow:'RAM is running low', cpuHigh:'CPU is saturated',
   room:'Room', chipTemp:'Chip', roomHot:'Room is hot', chipHot:'Chip is hot', envHint:'Room sensor (BMP280) and chip temperature, every 30 s',
   battery:'Battery', solar:'Solar', charging:'charging', noSolar:'no solar input',
@@ -693,7 +749,7 @@ function tableToolbar(kind){return `<div class="toolbar"><input type="search" id
 function patchRows(kind,items,markup){
   const table=$('#'+(kind==='devices'?'dtbl':'utbl')+' tbody');if(!table)return;const keyOf=x=>kind==='devices'?x.mac:x.username,existing=new Map([...table.children].map(r=>[r.dataset.key,r])),query=filters[kind].toLocaleLowerCase();
   const list=items.slice().sort((a,b)=>{const av=sorts[kind]==='status'?(a.status||''):sorts[kind]==='expiry'?(a.next_expiry||a.expires_at||'9999'):(a.name||a.username||a.mac),bv=sorts[kind]==='status'?(b.status||''):sorts[kind]==='expiry'?(b.next_expiry||b.expires_at||'9999'):(b.name||b.username||b.mac);return String(av).localeCompare(String(bv));});let visible=0;
-  for(const item of list){const key=keyOf(item),hay=JSON.stringify({...item,stats:undefined,health:undefined}).toLocaleLowerCase();let row=existing.get(key);existing.delete(key);const html=markup(item);if(!row){row=document.createElement('tr');row.dataset.key=key;row.innerHTML=html;}else{const tmp=document.createElement('tr');tmp.innerHTML=html;[...tmp.children].forEach((cell,i)=>{const current=row.children[i];if(!current||current.innerHTML===cell.innerHTML||(menuOpener&&current.contains(menuOpener)))return;const focused=current.contains(document.activeElement);if(focused&&kind==='devices'&&current.classList.contains('health')){const action=document.activeElement.dataset.act;current.innerHTML=cell.innerHTML;const next=[...current.querySelectorAll('button[data-act]')].find(button=>button.dataset.act===action)||row.querySelector('button[data-act="edit"]');next?.focus({preventScroll:true});}else if(!focused)current.innerHTML=cell.innerHTML;});}
+  for(const item of list){const key=keyOf(item),hay=JSON.stringify({...item,stats:undefined,health:undefined}).toLocaleLowerCase();let row=existing.get(key);existing.delete(key);const html=markup(item);if(!row){row=document.createElement('tr');row.dataset.key=key;row.innerHTML=html;}else{const tmp=document.createElement('tr');tmp.innerHTML=html;[...tmp.children].forEach((cell,i)=>{const current=row.children[i];if(!current||current.innerHTML===cell.innerHTML||(menuOpener&&current.contains(menuOpener)))return;const focused=current.contains(document.activeElement);if(focused&&kind==='devices'&&current.classList.contains('health')){const action=document.activeElement.dataset.act;current.innerHTML=cell.innerHTML;const next=[...current.querySelectorAll('button[data-act]')].find(button=>button.dataset.act===action)||row.querySelector('button[data-act="more"]');next?.focus({preventScroll:true});}else if(!focused)current.innerHTML=cell.innerHTML;});}
     row.dataset.status=item.status||'';row.hidden=(!!query&&!hay.includes(query))||(kind==='users'&&!userFacetMatch(item));if(!row.hidden)visible++;
     if(!row.isConnected)table.appendChild(row);
   }
@@ -723,7 +779,7 @@ function userExpiringSoon(u){const t=Date.parse(u.expires_at||'');return userSta
 function userRow(u){
   const un=esc(u.username),dv=(window._devByMac||{})[u.device_mac],usage=Number(u.usage_gb)||0,over=u.quota_gb>0&&usage>=u.quota_gb,st=userStatus(u),live=+u.live_bps;
   const dev=u.device_mac?`<a href="#/devices/${encodeURIComponent(u.device_mac)}">${esc(dv?.name||u.device_mac)}</a><div class="subline mono">${dv?.slot?':'+esc(slotPort(dv.slot)):'No slot'}</div>`:'<span class="muted">Shared pool</span><span class="mono muted">:3128</span>';
-  return `<td><strong class="mono">${un}</strong><div><button type="button" class="user-history-button" data-act="history" data-user="${un}" aria-label="Traffic history for ${un}">Traffic history</button></div>${u.note?`<div class="subline">${esc(u.note)}</div>`:''}</td><td>${statusPill(st)}</td><td>${u.rate_mbps>0?esc(u.rate_mbps)+' Mbps cap':'Up to board speed'}<div class="subline user-live">${!Number.isFinite(live)?'—':live>0?`<span class="live-dot" aria-hidden="true"></span>Live ${(live*8/1e6).toFixed(2)} Mbps`:'<span class="muted">Idle</span>'}</div></td><td>${u.quota_gb>0?`${usage.toFixed(2)} / ${esc(u.quota_gb)} GB<div class="usagebar ${over?'over':''}"><i style="width:${Math.min(100,usage/u.quota_gb*100)}%"></i></div>`:`${usage.toFixed(2)} GB used<div class="subline">No quota</div>`}</td><td>${expiryLabel(u.expires_at)}</td><td><div class="user-device"><div class="user-device-info">${dev}</div><button type="button" class="user-assignment" data-act="assign" data-user="${un}">${esc(T(u.device_mac?'change':'assign'))}</button></div></td><td><div class="row-actions"><button type="button" class="sec" data-act="copy" data-user="${un}">${esc(T('connection'))}</button><button type="button" class="sec" data-act="edit" data-user="${un}">${esc(T('edit'))}</button>${moreBtn('user',un,u.username)}</div></td>`;
+  return `<td><strong class="mono">${un}</strong><div><button type="button" class="user-history-button" data-act="history" data-user="${un}" aria-label="Traffic history for ${un}">Traffic history</button></div>${u.note?`<div class="subline">${esc(u.note)}</div>`:''}</td><td>${statusPill(st)}</td><td>${u.rate_mbps>0?esc(u.rate_mbps)+' Mbps cap':'Up to board speed'}<div class="subline user-live">${!Number.isFinite(live)?'—':live>0?`<span class="live-dot" aria-hidden="true"></span>Live ${(live*8/1e6).toFixed(2)} Mbps`:'<span class="muted">Idle</span>'}</div></td><td>${u.quota_gb>0?`${usage.toFixed(2)} / ${esc(u.quota_gb)} GB<div class="usagebar ${over?'over':''}"><i style="width:${Math.min(100,usage/u.quota_gb*100)}%"></i></div>`:`${usage.toFixed(2)} GB used<div class="subline">No quota</div>`}</td><td>${expiryLabel(u.expires_at)}</td><td><div class="user-device"><div class="user-device-info">${dev}</div><button type="button" class="user-assignment ${u.device_mac?'sec':'attn'}" data-act="assign" data-user="${un}">${esc(T(u.device_mac?'change':'assign'))}</button></div></td><td><div class="row-actions"><button type="button" class="sec" data-act="copy" data-user="${un}">${esc(T('connection'))}</button><button type="button" class="sec" data-act="edit" data-user="${un}">${esc(T('edit'))}</button>${moreBtn('user',un,u.username)}</div></td>`;
 }
 async function viewUsers(){
   if(activeView!=='users')return;const epoch=routeEpoch;
@@ -932,6 +988,26 @@ function healthCell(n){
   const stale = !n.online ? `<div class="muted micro">${esc(T('lastSample'))} ${esc(fmtAgo(s.at)||'—')}</div>`
     : (ageMs>120000 ? `<div class="muted micro">${esc(T('stale'))} ${esc(fmtAgo(s.at))}</div>` : '');
   return `<div>${top}</div>${ram}${cpu}${psram}${fl}<div class="micro">${wifiSignal(n)}</div>${envLine(s)}${powerLine(s)}${stale}`;
+}
+
+/* The Devices table's two-line summary: uptime, RAM and CPU, plus a line only when it has something
+   to say (battery/solar, room sensor, a weak or known WiFi signal, a stale report). PSRAM, flash and
+   the full report stay in the drawer (healthCell). */
+function healthCompact(n){
+  const s=n.stats;
+  const top = n.online ? `<span class="uptime">${esc(T('uptime'))} ${esc(fmtUptime(n.uptime_sec))}</span>`
+    : `<span class="muted">${esc(T('offline'))}${fmtAgo(n.last_seen) ? ' \u00b7 '+esc(T('lastSeen'))+' '+esc(fmtAgo(n.last_seen)) : ''}</span>`;
+  if(!s) return `<div>${top}</div>${healthReportHint(n)}`;
+  const tot=+s.heap_total||0, free=+s.heap_free||0, used=tot?100-free*100/tot:0;
+  const low = tot>0 && (free<24*1024 || free<tot*0.15);
+  const ram = meter(T('ram'), used, fmtKB(free)+' '+T('free'), low,
+    (low?T('ramLow')+' \u2014 ':'')+`${T('ram')}: ${fmtKB(free)} ${T('freeOf')} ${fmtKB(tot)} \u00b7 ${T('lowWater')} ${fmtKB(s.heap_min)}`);
+  const cpu = s.cpu_pct>=0 ? meter(T('cpu'), s.cpu_pct, s.cpu_pct+'%', s.cpu_pct>=85, (s.cpu_pct>=85?T('cpuHigh')+' \u2014 ':'')+T('cpuHint')) : '';
+  const r=s.rssi, wifi = Number.isInteger(r)&&r<0&&r>=-127 ? `<div class="micro">${wifiSignal(n)}</div>` : '';
+  const ageMs = Date.now()-Date.parse(s.at);
+  const stale = !n.online ? `<div class="muted micro">${esc(T('lastSample'))} ${esc(fmtAgo(s.at)||'—')}</div>`
+    : (ageMs>120000 ? `<div class="muted micro">${esc(T('stale'))} ${esc(fmtAgo(s.at))}</div>` : '');
+  return `<div class="health-top">${top}</div><div class="health-meters">${ram}${cpu}</div>${powerLine(s)}${envLine(s)}${wifi}${stale}`;
 }
 
 /* ---- Connection sheet (replaces the alert box): every field has its own Copy, plus one paste-ready message ---- */
@@ -1144,10 +1220,14 @@ function ispCell(raw){
 }
 document.addEventListener('error',e=>{const img=e.target;if(img instanceof HTMLImageElement&&img.classList.contains('isp-logo')){failedIspLogos.add(img.getAttribute('src'));img.hidden=true;}},true);
 function routingLabel(n){return n.slot>0?'Slot '+n.slot+' \u00b7 Port '+slotPort(n.slot):n.slot_auto?'Slot pending \u00b7 Port pending':'Slot unassigned \u00b7 Port unassigned';}
+function chipLabel(chip){return {esp32s3:'S3',esp32c3:'C3',esp32c6:'C6'}[chip||'esp32s3']||chip;}
+/* One muted line under the board name: MAC · chip · port (or why there is no port), plus
+   "dedicated" when the board is not shared (shared is the default and the drawer names it). */
+function deviceMeta(n){return [n.mac,chipLabel(n.chip),n.kind==='dedicated'?'dedicated':'',n.slot>0?':'+slotPort(n.slot):n.slot_auto?'port pending':'no slot'].filter(Boolean).join(' \u00b7 ');}
 function deviceRow(n){
   const mac=esc(n.mac),g=n.geo||{},city=[g.city,g.region||g.country].filter(Boolean).join(', ')||'Location unknown',hasPos=typeof n.lat==='number'&&typeof n.lon==='number',la=hasPos?n.lat:g.lat,lo=hasPos?n.lon:g.lon,hasGeo=typeof la==='number'&&typeof lo==='number'&&(la||lo),map=hasGeo?'https://www.google.com/maps?q='+encodeURIComponent(la+','+lo):'',full=n.max_users>0&&(n.active_users+(n.reserved_seats||0))>=n.max_users;
   const loc=map?`<a href="${esc(map)}" target="_blank" rel="noopener noreferrer" title="${esc(T(hasPos?'openMap':'openMapApprox'))}">${hasPos?'':'≈ '}${esc(city)} ↗</a>`:esc(city);
-  return `<td class="device-cell"><div class="device-id"><span class="slot-tag" title="Proxy slot">${n.slot>0?esc(String(n.slot).padStart(2,'0')):'—'}</span><div><a class="device-title" href="#/devices/${encodeURIComponent(n.mac)}" data-device-link="${mac}">${esc(boardName(n))}</a><div class="mono muted">${mac}</div><div class="device-routing mono">${esc(routingLabel(n))}</div></div></div><span class="pill off">${esc(n.chip||'esp32s3')}</span> <span class="subline">${esc(n.kind||'shared')}</span></td><td>${nodeState(n)}</td><td><strong class="${full?'warn':''}">${esc(n.active_users??0)} / ${esc(n.max_users??0)}</strong> <span class="muted">seats</span><div class="seatbar"><i style="width:${n.max_users>0?Math.min(100,n.active_users/n.max_users*100):0}%"></i></div>${n.reserved_seats?`<div class="subline">${esc(n.reserved_seats)} reserved for payment</div>`:''}<div class="subline">${capacityLabel(n)}</div>${n.next_expiry?`<div class="subline">Next: ${esc(new Date(n.next_expiry).toLocaleDateString())}</div>`:''}${n.slot_mismatch?`<div class="subline">${esc(T('slotMismatch'))}</div>`:''}</td><td>${loc}<div>${ispCell(g.isp)}</div>${n.ip_group_size>1?`<span class="pill off">${esc(n.ip_group_size)} boards · shared IP</span>`:''}</td><td class="health${n.online?'':' muted'}">${healthCell(n)}</td><td><span class="mono">${esc(n.firmware||'Unknown')}</span><div>${otaPill(n)}</div></td><td><div class="row-actions"><button type="button" class="assign-board" data-act="assign-board" data-mac="${mac}">Assign</button><button type="button" class="sec" data-act="edit" data-mac="${mac}">${esc(T('edit'))}</button>${moreBtn('mac',mac,n.name||n.mac)}</div></td>`;
+  return `<td class="device-cell"><div class="device-id"><span class="slot-tag" title="${esc(routingLabel(n))}">${n.slot>0?esc(String(n.slot).padStart(2,'0')):'—'}</span><div class="device-name"><a class="device-title" href="#/devices/${encodeURIComponent(n.mac)}" data-device-link="${mac}">${esc(boardName(n))}</a><div class="device-meta mono">${esc(deviceMeta(n))}</div></div></div></td><td class="state-cell">${nodeState(n)}</td><td><div class="seat-count"><strong class="${full?'warn':''}">${esc(n.active_users??0)} / ${esc(n.max_users??0)}</strong> <span class="muted">seats</span></div><div class="seatbar"><i style="width:${n.max_users>0?Math.min(100,n.active_users/n.max_users*100):0}%"></i></div><div class="subline">${capacityLabel(n)}${n.next_expiry?' \u00b7 next '+esc(new Date(n.next_expiry).toLocaleDateString()):''}</div>${n.reserved_seats?`<div class="subline">${esc(n.reserved_seats)} reserved for payment</div>`:''}${n.slot_mismatch?`<div class="subline">${esc(T('slotMismatch'))}</div>`:''}</td><td class="loc-cell">${loc}<div>${ispCell(g.isp)}</div>${n.ip_group_size>1?`<span class="pill off">${esc(n.ip_group_size)} boards · shared IP</span>`:''}</td><td class="health${n.online?'':' muted'}">${healthCompact(n)}</td><td class="fw-cell"><span class="mono">${esc(n.firmware||'Unknown')}</span><div>${otaPill(n)}</div></td><td><div class="row-actions"><button type="button" class="sec assign-board" data-act="assign-board" data-mac="${mac}">Assign</button>${moreBtn('mac',mac,n.name||n.mac)}</div></td>`;
 }
 async function viewDevices(){
   if(activeView!=='devices')return;const epoch=routeEpoch;
@@ -1187,7 +1267,7 @@ function updateDrawer(initial=false){
   const mac=esc(n.mac),g=n.geo||{},section=(id,title,html)=>{const el=$('#'+id);if(el&&!el.contains(document.activeElement)&&!(menuOpener&&el.contains(menuOpener)))el.innerHTML='<h3>'+esc(title)+'</h3>'+html;};
   $('#ddTitle').textContent=boardName(n);$('#ddIdentity').textContent=n.mac+' · '+(n.chip||'esp32s3')+' | '+routingLabel(n);
   section('ddHealth','Health',nodeState(n)+`<div class="drawer-health">${healthCell(n)}</div><ul class="reason-list">${(n.health?.reasons||[]).map(r=>'<li>'+esc(r)+'</li>').join('')}</ul>`);
-  section('ddCapacity','Capacity',facts([['Measured capacity',capacityLabel(n)],['Source',n.capacity_source==='manual'?'Set manually':n.capacity_mbps>0?'Speed test':'Not measured'],['Last measured',esc(fmtAgo(n.capacity_measured_at)||'—')],['Streams during test',esc(n.capacity_active_streams||0)],['Board seats',esc(n.active_users??0)+' / '+esc(n.max_users??0)+' · '+esc(n.reserved_seats||0)+' reserved']])+`<p class="subline">Test this board's internet speed${!n.slot?'. Assign a slot first':''}. RAM / CPU are reported separately.</p><p class="subline">Shared: 1 seat after measurement, then one per 5 Mbps, up to 3. Dedicated: 1 customer per board.${n.capacity_active_streams>0?' Measurement under load is a lower bound.':''}</p><div class="drawer-actions"><button type="button" data-act="measure" data-mac="${mac}"${!slotPort(n.slot)||measuring.has(n.mac)?' disabled':''}>${measuring.has(n.mac)?'Measuring…':T('measure')}</button></div><div class="err" data-merr="${mac}" role="alert"></div>`);
+  section('ddCapacity','Capacity',facts([['Measured capacity',capacityLabel(n)],['Source',n.capacity_source==='manual'?'Set manually':n.capacity_mbps>0?'Speed test':'Not measured'],['Last measured',esc(fmtAgo(n.capacity_measured_at)||'—')],['Streams during test',esc(n.capacity_active_streams||0)],['Board seats',esc(n.active_users??0)+' / '+esc(n.max_users??0)+' · '+esc(n.reserved_seats||0)+' reserved']])+`<p class="subline">Test this board's internet speed${!n.slot?'. Assign a slot first':''}. RAM / CPU are reported separately.</p><p class="subline">Shared: 1 seat after measurement, then one per 5 Mbps, up to 3. Dedicated: 1 customer per board.${n.capacity_active_streams>0?' Measurement under load is a lower bound.':''}</p><div class="drawer-actions"><button type="button" class="sec" data-act="measure" data-mac="${mac}"${!slotPort(n.slot)||measuring.has(n.mac)?' disabled':''}>${measuring.has(n.mac)?'Measuring…':T('measure')}</button></div><div class="err" data-merr="${mac}" role="alert"></div>`);
   section('ddRouting','Routing',facts([['Mode',esc(n.kind||'shared')],['Slot / port',n.slot?esc(n.slot)+' / :'+esc(slotPort(n.slot)):'Not assigned'],['Exit IP','<span class="mono">'+esc(n.remote_ip||'Unknown')+'</span>'],['Boards on this IP',esc(n.ip_group_size||1)+' board(s)'],['Streams',esc(n.active_dials||0)+(n.max_streams?' / '+esc(n.max_streams):'')],['Relayed traffic','↑ '+esc(fmtBytes(n.bytes_up))+' · ↓ '+esc(fmtBytes(n.bytes_down))]])+(n.slot_mismatch?`<div class="drawer-actions"><button type="button" class="sec" data-repush="${mac}">Re-push routing to broker</button></div>`:''));
   const hasPin=typeof n.lat==='number'&&typeof n.lon==='number',la=hasPin?n.lat:g.lat,lo=hasPin?n.lon:g.lon,map=typeof la==='number'&&typeof lo==='number'&&(la||lo)?'https://www.google.com/maps?q='+encodeURIComponent(la+','+lo):'';
   section('ddLocation','Location',facts([['Location',esc([g.city,g.region,g.country].filter(Boolean).join(', ')||'Unknown')],['ISP',ispCell(g.isp)],['Coordinates',hasPin?esc(n.lat.toFixed(6)+', '+n.lon.toFixed(6)):'Approximate geo-IP only']])+`<div class="drawer-actions">${map?`<a href="${esc(map)}" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>`:''}</div>`);

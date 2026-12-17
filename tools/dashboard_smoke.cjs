@@ -153,6 +153,11 @@ async function noPageOverflow(page) {
   }
   await page.screenshot({path: path.join(out, 'devices-desktop.png'), fullPage: true});
   await noPageOverflow(page);
+  // calmer rows: no filled (primary) button inside a row, and the health summary keeps rows short
+  assert.equal(await page.locator('#dtbl tbody button:not(.sec):not(.link)').count(),0);
+  const rowHeights=await page.locator('#dtbl tbody tr').evaluateAll(rows=>rows.map(r=>Math.round(r.getBoundingClientRect().height)));
+  assert.ok(rowHeights.every(h=>h<=170),JSON.stringify(rowHeights));
+  assert.equal(await page.locator('#dtbl td.health').filter({hasText:'PSRAM'}).count(),0);
   const first = page.locator('#dtbl tbody tr').first();
   await first.locator('button[data-act="more"]').click();
   await page.locator('#rowmenu button').first().focus();
@@ -212,6 +217,7 @@ async function noPageOverflow(page) {
   await page.locator('#ddClose').click();
   await page.setViewportSize({width: 375, height: 812});
   await noPageOverflow(page);
+  for(const cell of ['td.health','td.loc-cell','td.fw-cell'])assert.ok(await page.locator('#dtbl tbody tr').first().locator(cell).isVisible(),cell+' hidden on a phone');
   await page.screenshot({path: path.join(out, 'devices-mobile.png')});
   await snapshot(page, 'devices-mobile');
   await page.locator('#dtbl tbody tr').last().locator('button.more').scrollIntoViewIfNeeded();
@@ -233,10 +239,13 @@ async function noPageOverflow(page) {
   await page.locator('[data-refresh]').click();
   await page.locator('.user-assignment[data-user="qa-unassigned"]').waitFor();
   assert.equal(await page.locator('.user-assignment[data-user="qa-unassigned"]').innerText(),'Assign board');
+  // only a user without a board gets the outlined call to action; no row button is filled
+  assert.equal(await page.locator('.user-assignment[data-user="qa-unassigned"]').getAttribute('class'),'user-assignment attn');
+  assert.equal(await page.locator('#utbl tbody button:not(.sec):not(.attn):not(.link):not(.user-history-button)').count(),0);
   assert.ok(await page.getByRole('button',{name:'Change board',exact:true}).count()>0);
   for(const width of [1440,375]){
     await page.setViewportSize({width,height:width===375?812:900});await noPageOverflow(page);
-    const controls=await page.locator('.user-device').evaluateAll(groups=>groups.map(group=>{const info=group.querySelector('.user-device-info').getBoundingClientRect(),button=group.querySelector('button').getBoundingClientRect();return {height:button.height,gap:button.top-info.bottom};}));
+    const controls=await page.locator('.user-device').evaluateAll(groups=>groups.map(group=>{const info=group.querySelector('.user-device-info').getBoundingClientRect(),button=group.querySelector('button').getBoundingClientRect();return {height:button.height,gap:Math.max(button.top-info.bottom,button.left-info.right)};}));
     assert.ok(controls.every(c=>c.height>=44&&c.gap>=11),JSON.stringify(controls));
     await page.screenshot({path:path.join(out,width===375?'users-mobile.png':'users-desktop.png'),fullPage:true});
   }
@@ -244,7 +253,7 @@ async function noPageOverflow(page) {
   await page.locator('#amodal').waitFor({state:'visible'});
   assert.match(await page.locator('#amTitle').innerText(),/qa-unassigned/);
   await page.locator('#amCancel').click();
-  ok('Users Assign board / Change board are separated 44px buttons and open the existing picker on desktop/mobile');
+  ok('Users Assign board / Change board are separated 44px quiet buttons and open the existing picker on desktop/mobile');
   await noPageOverflow(page);
   await page.screenshot({path: path.join(out, 'users-mobile.png')});
   await page.locator('nav a[data-view="overview"]').click();

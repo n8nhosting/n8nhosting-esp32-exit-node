@@ -5,258 +5,285 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>ESP32 Exit Node Flasher</title>
 <meta name="description" content="Flash ESP32-S3 (N16R8) or ESP32-C3 Super Mini exit-node firmware from your browser and configure it to connect to the VPS broker." />
+<meta name="robots" content="noindex,nofollow" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23455DDC'/%3E%3Cpath d='M32 14v26m-10-10 10 10 10-10M18 46h28' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
 <script type="module" src="https://unpkg.com/esp-web-tools@10.0.0/dist/web/install-button.js?module"></script>
 <style>
+  /* Same family as the admin dashboard (DESIGN.md): tonal panels with one fine edge, indigo for the
+     one primary action, status colours only for real state. Operator tool: Thai, technical, compact. */
   :root {
     color-scheme: dark;
-    --bg:#0E1116; --panel:#222631; --panel2:#2F374C; --line:#343c50;
-    --fg:#F2F5FA; --muted:#A0A9C0; --accent:#8595E8; --primary:#455DDC;
-    --accent2:#43D1A7; --warn:#FFAD70; --danger:#F96589; --radius:12px;
+    --bg:#0E1116; --side:#131722; --panel:#222631; --panel2:#2F374C; --line:#343c50; --edge:rgba(255,255,255,.075);
+    --fg:#F2F5FA; --soft:#C9D0E4; --muted:#A0A9C0; --accent:#8595E8; --primary:#455DDC;
+    --ok:#43D1A7; --warn:#FF862E; --bad:#F96589;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   }
-  * { box-sizing: border-box; }
-  html { scroll-padding-top: 24px; }
+  * { box-sizing:border-box; }
+  html { scroll-padding-top:24px; }
   body {
-    margin: 0; background: var(--bg); color: var(--fg);
+    margin:0; color:var(--fg); font-size:14px; line-height:1.6;
     font-family:"Segoe UI","Leelawadee UI","Noto Sans Thai","Sarabun",Thonburi,ui-sans-serif,system-ui,-apple-system,Roboto,sans-serif;
-    font-size:14px; line-height:1.65;
+    background:radial-gradient(1100px 560px at 8% -14%,rgba(29,42,107,.32),transparent 62%),radial-gradient(760px 420px at 100% -8%,rgba(90,61,26,.14),transparent 60%),var(--bg);
+    background-attachment:fixed; min-height:100vh;
   }
-  .wrap { max-width:1200px; margin:0 auto; padding:0 32px 48px; }
-  .appbar { display:flex; align-items:center; justify-content:space-between; gap:20px; min-height:80px; border-bottom:1px solid var(--line); }
-  .brand { display:flex; align-items:center; gap:12px; font-size:15px; font-weight:650; line-height:1.4; }
-  .brand small { display:block; color:var(--muted); font-size:12px; font-weight:400; margin-top:2px; }
-  .brand-mark { display:grid; place-items:center; width:34px; height:34px; border-radius:10px; background:var(--primary); color:var(--fg); flex:none; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  code { font-family:var(--mono); font-size:.92em; background:var(--panel2); border-radius:5px; padding:1px 6px; overflow-wrap:anywhere; }
+  .mono { font-family:var(--mono); }
+  .muted { color:var(--muted); }
+  :is(a,button,select,summary):focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+
+  .wrap { max-width:1180px; margin:0 auto; padding:0 32px 40px; }
+  .appbar { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:72px; border-bottom:1px solid var(--edge); }
+  .brand { display:flex; align-items:center; gap:12px; font-weight:650; line-height:1.35; }
+  .brand small { display:block; color:var(--muted); font-size:12px; font-weight:400; }
+  .brand-mark { display:grid; place-items:center; width:34px; height:34px; border-radius:10px; flex:none; color:#fff;
+    background:linear-gradient(135deg,#6d7cff,#455ddc 55%,#2b3aa0); box-shadow:0 6px 16px -6px rgba(0,0,0,.6); }
   .brand-mark svg { width:20px; height:20px; }
-  .appbar nav { display:flex; flex-wrap:wrap; gap:4px; }
-  .appbar nav a { display:flex; align-items:center; min-height:44px; padding:8px 12px; border-radius:8px; color:var(--muted); }
-  .appbar nav a:hover { background:var(--panel); color:var(--fg); text-decoration:none; }
-  header { padding:30px 0 24px; }
-  h1 { font-size:26px; font-weight:650; letter-spacing:-.02em; line-height:1.35; margin:0 0 10px; }
-  .sub { color:var(--muted); font-size:14px; max-width:78ch; }
-  .sub .pill { margin-top:8px; }
-  main { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:20px; align-items:start; }
-  .setup-guide { display:grid; gap:20px; min-width:0; }
-  .card {
-    background: var(--panel); border: 1px solid var(--line);
-    border-radius:var(--radius); padding:24px; min-width:0;
-  }
-  .card h2 { font-size:17px; font-weight:600; margin:0 0 14px; display:flex; align-items:center; gap:12px; line-height:1.5; }
-  .card p { margin:0 0 16px; overflow-wrap:anywhere; }
-  .card p:last-child { margin-bottom:0; }
-  .step-n {
-    display:inline-flex; width:28px; height:28px; border-radius:8px;
-    background:var(--panel2); color:var(--fg); align-items:center; justify-content:center;
-    font-size:13px; font-weight:600; flex:none;
-  }
-  #installation .step-n { background:var(--primary); }
-  #installation { position:sticky; top:24px; }
-  .flash-row { display:flex; align-items:center; padding:20px 0; }
-  esp-web-install-button { --esp-tools-button-color:var(--primary); width:100%; }
-  esp-web-install-button span { display:block; background:var(--panel2); border-radius:8px; padding:12px 14px; color:var(--fg); }
-  button.ghost {
-    background: var(--panel2); color: var(--fg); border:1px solid var(--line);
-    border-radius:9px; padding:10px 16px; font-size:14px; font-family:inherit; min-height:44px; cursor:pointer;
-  }
-  button.ghost:hover { border-color: var(--accent); }
-  button.install { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; background:var(--primary); color:#fff; border:0; border-radius:9px; padding:12px 20px; min-height:48px; font-family:inherit; font-size:15px; font-weight:600; cursor:pointer; }
-  button.install svg { width:20px; height:20px; flex:none; }
+  .appbar nav { display:flex; flex-wrap:wrap; gap:2px; }
+  .appbar nav a { display:flex; align-items:center; min-height:44px; padding:8px 12px; border-radius:9px; color:var(--muted); }
+  .appbar nav a:hover { background:rgba(255,255,255,.05); color:var(--fg); text-decoration:none; }
+
+  header.page { padding:28px 0 22px; }
+  h1 { font-size:26px; font-weight:650; letter-spacing:-.02em; line-height:1.3; margin:0 0 6px; }
+  .lede { color:var(--muted); margin:0; max-width:80ch; }
+  .lede b { color:var(--soft); font-weight:600; }
+  .chip { display:inline-flex; align-items:center; gap:6px; font-size:12px; line-height:1.5; padding:2px 9px; border-radius:7px; background:var(--panel2); color:var(--soft); white-space:nowrap; }
+  .chip.ok { background:#274144; color:var(--ok); } .chip.warn { background:#453531; color:var(--warn); } .chip.off { color:var(--muted); }
+
+  .layout { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:20px; align-items:start; }
+  .card { background:var(--panel); border:1px solid var(--edge); border-radius:14px; padding:24px; min-width:0; }
+  .card h2 { display:flex; align-items:center; gap:12px; font-size:17px; font-weight:600; line-height:1.4; margin:0 0 14px; }
+  .step-n { display:inline-grid; place-items:center; width:28px; height:28px; border-radius:8px; background:var(--panel2); font-size:13px; font-weight:600; flex:none; }
+  #install { position:sticky; top:20px; }
+  #install h2 .step-n { background:var(--primary); }
+
+  .hints { list-style:none; margin:0 0 18px; padding:0; display:grid; gap:8px; font-size:13px; color:var(--soft); }
+  .hints li { display:grid; grid-template-columns:64px minmax(0,1fr); gap:10px; align-items:baseline; }
+  .hints .chip { justify-content:center; }
+
+  label { display:block; font-size:13px; font-weight:600; margin:0 0 6px; }
+  select { width:100%; min-height:46px; padding:10px 12px; border-radius:9px; border:1px solid var(--line); background:var(--panel2); color:var(--fg); font:inherit; }
+  .release { margin:12px 0 18px; padding:14px 16px; border-radius:11px; background:rgba(255,255,255,.025); border:1px solid var(--edge); }
+  .release-head { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; }
+  .release-head .mono { font-weight:600; margin-right:2px; }
+  .release-title { margin:8px 0 0; font-weight:600; }
+  .release-notes { margin:4px 0 0; font-size:13px; color:var(--muted); overflow-wrap:anywhere; }
+  .release-meta { margin:8px 0 0; font-size:12px; color:var(--muted); }
+  .release.testing { border-color:rgba(255,134,46,.35); }
+
+  esp-web-install-button { display:block; width:100%; }
+  button { font:inherit; cursor:pointer; }
+  button.install { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; min-height:50px; padding:12px 20px; border:0; border-radius:10px; background:var(--primary); color:#fff; font-size:15px; font-weight:600; transition:background .15s; }
   button.install:hover { background:#384fcb; }
-  button:disabled { opacity:.55; cursor:not-allowed; }
-  button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
-  .muted { color: var(--muted); }
-  .warn { color: var(--warn); }
-  code, pre { font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace; font-size:.9em; }
-  code { overflow-wrap:anywhere; }
-  pre {
-    background: var(--panel2); border:1px solid var(--line); border-radius:10px;
-    padding:14px; white-space:pre-wrap; overflow-wrap:anywhere; font-size:.9rem; margin:8px 0;
+  button.install svg { width:20px; height:20px; flex:none; }
+  button.sec { min-height:40px; padding:8px 14px; border-radius:9px; border:1px solid var(--line); background:var(--panel2); color:var(--fg); font-size:13px; font-weight:500; }
+  button.sec:hover { border-color:#4a5573; }
+  esp-web-install-button span { display:block; padding:12px 14px; border-radius:9px; background:#453531; color:var(--warn); font-size:13px; }
+  .fineprint { margin:14px 0 0; padding-top:14px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
+
+  .steps { list-style:none; margin:0; padding:0; display:grid; gap:0; }
+  .steps > li { display:grid; grid-template-columns:28px minmax(0,1fr); gap:14px; padding:18px 0; border-top:1px solid var(--line); }
+  .steps > li:first-child { border-top:0; padding-top:4px; }
+  .steps > li:last-child { padding-bottom:0; }
+  .steps h3 { margin:2px 0 6px; font-size:15px; font-weight:600; }
+  .steps p { margin:0 0 8px; color:var(--soft); font-size:13px; overflow-wrap:anywhere; }
+  .steps p:last-child { margin-bottom:0; }
+  .steps ol { margin:0 0 8px; padding-left:20px; color:var(--soft); font-size:13px; }
+  .steps ol li { margin:4px 0; }
+  .note { padding:10px 12px; border-radius:9px; background:rgba(69,93,220,.10); border:1px solid rgba(133,149,232,.28); color:var(--soft); }
+  .links { display:flex; flex-wrap:wrap; gap:8px 16px; }
+
+  #versions { margin-top:20px; }
+  .section-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px 16px; margin-bottom:12px; }
+  .section-head h2 { margin:0; }
+  .section-head p { margin:0; font-size:13px; color:var(--muted); max-width:70ch; }
+  .rels { display:grid; gap:0; }
+  details.rel { border-top:1px solid var(--line); }
+  details.rel:first-child { border-top:0; }
+  details.rel summary { list-style:none; display:grid; grid-template-columns:150px minmax(0,auto) minmax(0,1fr) auto 16px; gap:12px; align-items:center; min-height:52px; padding:10px 8px; border-radius:9px; cursor:pointer; }
+  details.rel summary::-webkit-details-marker { display:none; }
+  details.rel summary:hover { background:rgba(255,255,255,.035); }
+  details.rel summary .mono { font-weight:600; overflow-wrap:anywhere; }
+  details.rel summary .tags { display:flex; flex-wrap:wrap; gap:4px; }
+  details.rel summary .t { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--soft); }
+  details.rel summary .d { font-size:12px; color:var(--muted); white-space:nowrap; }
+  details.rel summary .caret { width:16px; height:16px; color:var(--muted); transition:transform .15s; }
+  details.rel[open] summary .caret { transform:rotate(90deg); }
+  details.rel[open] summary .t { white-space:normal; }
+  .rel-body { padding:2px 8px 18px 170px; }
+  .rel-body p { margin:0 0 10px; font-size:13px; color:var(--soft); max-width:100ch; overflow-wrap:anywhere; }
+  .rel-body .release-meta { margin:0 0 12px; }
+
+  footer { margin-top:28px; padding-top:18px; border-top:1px solid var(--edge); font-size:12px; color:var(--muted); }
+
+  @media (max-width:900px) {
+    .layout { grid-template-columns:minmax(0,1fr); }
+    #install { position:static; }
+    details.rel summary { grid-template-columns:minmax(0,auto) minmax(0,1fr) 16px; grid-template-rows:auto auto; row-gap:4px; }
+    details.rel summary .t { grid-column:1/3; grid-row:2; }
+    details.rel summary .d { display:none; }
+    details.rel summary .caret { grid-column:3; grid-row:1/3; }
+    .rel-body { padding:2px 8px 18px; }
   }
-  label { display:block; font-size:13px; color:var(--fg); font-weight:600; margin:22px 0 6px; }
-  input, select {
-    width:100%; max-width:100%; background:var(--panel2); border:1px solid var(--line);
-    color:var(--fg); border-radius:9px; padding:11px 12px; font-family:inherit; font-size:14px; min-height:46px;
-  }
-  #fwnote { font-size:13px; margin:10px 0 0; }
-  #fwline { font-size:13px; border-top:1px solid var(--line); padding-top:16px; }
-  .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .cmds { position:relative; }
-  .copy-btn { position:absolute; top:8px; right:8px; font-size:.78rem; padding:4px 10px; }
-  a { color:var(--accent); text-decoration:none; }
-  a:hover { text-decoration:underline; }
-  .pill { display:inline-block; font-size:12px; line-height:1.6; background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:2px 8px; color:var(--muted); }
-  .notice { border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
-  ol { padding-left:22px; margin:0 0 18px; }
-  li { padding-left:3px; margin:8px 0; }
-  #changelog { margin-top:24px; }
-  #changelog h2 svg { width:20px; height:20px; color:var(--muted); flex:none; }
-  #changelog > p { max-width:88ch; font-size:13px; }
-  .rel { border-top:1px solid var(--line); padding:20px 0; }
-  .rel:first-child { border-top:none; padding-top:4px; }
-  .rel:last-child { padding-bottom:0; }
-  .rel-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-  .rel-head b { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-  .rel p { margin:8px 0 0; font-size:14px; max-width:100ch; }
-  .rel .meta { font-size:12px; color:var(--muted); margin-top:8px; overflow-wrap:anywhere; }
-  .pill.latest { color:var(--accent2); border-color:var(--accent2); }
-  .pill.testing { color:var(--warn); border-color:var(--warn); }
-  footer { color:var(--muted); font-size:12px; margin-top:32px; padding-top:20px; border-top:1px solid var(--line); }
-  @media(max-width:800px) {
-    main { grid-template-columns:minmax(0,1fr); }
-    #installation { position:static; }
-    .wrap { padding:0 20px 32px; }
-  }
-  @media(max-width:480px) {
+  @media (max-width:560px) {
     .wrap { padding:0 16px 28px; }
-    .appbar { align-items:flex-start; flex-direction:column; gap:8px; padding:18px 0 10px; }
+    .appbar { flex-direction:column; align-items:flex-start; gap:4px; padding:14px 0 8px; }
     .appbar nav { width:100%; }
     .appbar nav a { padding:8px 10px; }
-    header { padding:24px 0 20px; }
+    header.page { padding:22px 0 18px; }
     h1 { font-size:23px; }
-    .card { padding:20px; }
-    .card h2 { font-size:16px; gap:10px; }
-    .grid { grid-template-columns:1fr; }
-    input,select { font-size:16px; }
+    .card { padding:18px; }
+    select { font-size:16px; }
+    details.rel summary { grid-template-columns:minmax(0,1fr) 16px; }
+    details.rel summary .tags { grid-column:1; grid-row:2; }
+    details.rel summary .t { grid-column:1; grid-row:3; }
+    details.rel summary .caret { grid-column:2; grid-row:1/4; }
   }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+  @media (pointer:coarse) { button.sec { min-height:44px; } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="appbar">
-    <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="7" rx="2"/><rect x="4" y="14" width="16" height="7" rx="2"/><path d="M8 6.5h.01M8 17.5h.01M12 6.5h4M12 17.5h4M12 10v4"/></svg></span><span>ESP32 Proxy Platform<small>Firmware console</small></span></div>
-    <nav aria-label="เมนู Flasher"><a href="#installation">ติดตั้ง Firmware</a><a href="#wifi">ตั้งค่า WiFi</a><a href="#changelog">เวอร์ชันทั้งหมด</a></nav>
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg></span><span>ESP32 Proxy Platform<small>Firmware console</small></span></div>
+    <nav aria-label="เมนู Flasher"><a href="#install">ติดตั้ง</a><a href="#after">หลังแฟลช</a><a href="#versions">เวอร์ชันทั้งหมด</a><a id="dashTop" href="#" target="_blank" rel="noopener noreferrer">Dashboard ↗</a></nav>
   </div>
-  <header>
+
+  <header class="page">
     <h1>ESP32 Exit Node Flasher</h1>
-    <div class="sub">Flash firmware ลงบอร์ด <b>ESP32-S3 N16R8</b> หรือ <b>ESP32-C3 Super Mini</b> แล้วตั้งค่าให้ต่อออกไปหา VPS broker • <span class="pill">Chrome / Edge เท่านั้น</span></div>
+    <p class="lede">แฟลช firmware ลง <b>ESP32-S3 N16R8</b> หรือ <b>ESP32-C3 Super Mini</b> ผ่านเบราว์เซอร์ แล้วบอร์ดจะต่อออกไปหา VPS broker เอง · <span class="chip off">Chrome / Edge บนคอมพิวเตอร์</span></p>
   </header>
 
-  <main>
-  <div class="card" id="installation">
-    <h2><span class="step-n">1</span> เสียบบอร์ดแล้วกดติดตั้ง</h2>
-    <p class="muted">เสียบบอร์ดเข้าพอร์ต USB แล้วกดปุ่มด้านล่าง เลือกพอร์ต Serial ของบอร์ด เบราว์เซอร์จะตรวจว่าเป็นชิป S3 หรือ C3 แล้วเลือก image ให้ถูกรุ่นเอง (S3: ใช้พอร์ต <b>USB</b> ของบอร์ด ถ้าเข้าโหมดแฟลชไม่ได้ให้กด BOOT ค้างแล้วแตะ RST • C3 Super Mini: เสียบ USB-C ได้เลย ไม่ต้องกดปุ่ม)</p>
-    <label for="fwver">เวอร์ชัน firmware</label>
-    <select id="fwver"><option value="manifest.json">ล่าสุด (แนะนำ)</option></select>
-    <p class="muted" id="fwnote"></p>
-    <div class="flash-row">
+  <main class="layout">
+    <section class="card" id="install" aria-labelledby="installTitle">
+      <h2 id="installTitle"><span class="step-n">1</span>เสียบบอร์ดแล้วกดติดตั้ง</h2>
+      <ul class="hints">
+        <li><span class="chip">S3</span><span>ใช้พอร์ต <b>USB</b> ของบอร์ด ถ้าเข้าโหมดแฟลชไม่ได้ ให้กด BOOT ค้างแล้วแตะ RST</span></li>
+        <li><span class="chip">C3</span><span>Super Mini: เสียบ USB-C ได้เลย ไม่ต้องกดปุ่ม</span></li>
+        <li><span class="chip off">ชิป</span><span>เบราว์เซอร์ตรวจเองว่าเป็น S3 หรือ C3 แล้วเลือก image ให้ถูกรุ่น</span></li>
+      </ul>
+
+      <label for="fwver">เวอร์ชัน firmware</label>
+      <select id="fwver"><option value="manifest.json">ล่าสุด (แนะนำ)</option></select>
+      <div class="release" id="fwdetail" aria-live="polite">
+        <div class="release-head"><span class="mono">ล่าสุด</span><span class="chip ok">แนะนำ</span></div>
+        <p class="release-notes">กำลังโหลดรายการเวอร์ชัน…</p>
+      </div>
+
       <esp-web-install-button id="installBtn" manifest="manifest.json">
         <button slot="activate" class="install"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>ติดตั้ง Firmware</button>
-        <span slot="unsupported">เบราว์เซอร์นี้ไม่รองรับ Web Serial — ใช้ Google Chrome หรือ Microsoft Edge บนคอมพิวเตอร์</span>
+        <span slot="unsupported">เบราว์เซอร์นี้ไม่รองรับ Web Serial ใช้ Google Chrome หรือ Microsoft Edge บนคอมพิวเตอร์</span>
         <span slot="not-allowed">ต้องเปิดผ่าน HTTPS หรือ http://localhost เท่านั้น</span>
       </esp-web-install-button>
-    </div>
-    <p class="muted" id="fwline">เวอร์ชัน firmware: NAT Router v2.4.21-mux1.2 + rproxy mux1 (one multiplexed TLS link, auto-provision, OTA) • บอร์ด: ESP32-S3 N16R8 (40 streams) และ ESP32-C3 Super Mini (4 streams)</p>
-  </div>
+      <p class="fineprint" id="fwline">เวอร์ชันแนะนำ: NAT Router v2.4.21-mux1.2 + rproxy mux1 (one multiplexed TLS link, auto-provision, OTA) • บอร์ด: ESP32-S3 N16R8 (40 streams) และ ESP32-C3 Super Mini (4 streams)</p>
+    </section>
 
-  <div class="setup-guide">
-  <div class="card" id="wifi">
-    <h2><span class="step-n">2</span> ต่อ WiFi บ้าน (STA)</h2>
-    <p>หลังแฟลชเสร็จ บอร์ดจะเปิด WiFi ชื่อ <code>ESP32_NAT_Router</code> (เปิด ไม่มีรหัส) พร้อมหน้าตั้งค่า WiFi หน้าเดียว</p>
-    <ol>
-      <li>เชื่อมต่อ WiFi <code>ESP32_NAT_Router</code> ด้วยมือถือหรือโน้ตบุ๊ก (มือถือส่วนใหญ่จะเด้งหน้าตั้งค่าขึ้นมาเอง)</li>
-      <li>ถ้าไม่เด้ง ให้เปิด <a href="http://192.168.4.1" target="_blank">http://192.168.4.1</a></li>
-      <li>ใส่ชื่อ/รหัส WiFi บ้าน (อินเทอร์เน็ตไทย) แล้วกด <b>Save &amp; Reboot</b></li>
-    </ol>
-    <p class="muted notice">บอร์ดนี้คือ “ปลายทางออกเน็ต” — ลูกค้าที่ต่อผ่าน VPS จะออกเน็ตด้วย IP ของ WiFi บ้านที่ตั้งไว้ตรงนี้</p>
-  </div>
-
-  <div class="card">
-    <h2><span class="step-n">3</span> เชื่อมต่อกับ VPS อัตโนมัติ</h2>
-    <p>ไม่ต้องตั้งค่าอะไรเพิ่ม — firmware นี้ฝังข้อมูลเซิร์ฟเวอร์ไว้แล้ว (เข้ารหัส TLS, ยืนยันด้วยใบรับรองที่ฝังในบอร์ด) ทันทีที่ต่อ WiFi บ้านได้ บอร์ดจะต่อไปหา VPS เอง</p>
-    <p>เมื่อ WiFi บ้านใช้งานได้ บอร์ดจะปิด WiFi <code>ESP32_NAT_Router</code> และหน้าตั้งค่าของตัวเอง (ตั้งแต่ firmware 2.4.22 บอร์ดไม่มีหน้าเว็บจัดการอีกต่อไป) และเปิดกลับอัตโนมัติถ้า WiFi บ้านหลุดนานกว่า 90 วินาที เพื่อให้ตั้ง WiFi ใหม่ได้</p>
-    <p>ดูสถานะบอร์ดได้ที่ <b>Dashboard</b> ของผู้ดูแล (Devices → ตาม MAC address): online / offline, IP ทางออก, ปริมาณใช้งาน, เวอร์ชัน firmware และชิป (S3 / C3) บน C3 Super Mini ไฟ LED สีน้ำเงินบนบอร์ดจะติดเมื่อต่อ WiFi บ้านได้</p>
-  </div>
-
-  <div class="card">
-    <h2><span class="step-n">4</span> จัดการผู้ใช้ / ขาย</h2>
-    <p>เพิ่ม/ลบผู้ใช้ ตั้งความเร็ว โควตา และวันหมดอายุ ผ่าน Admin API หรือ GOST UI</p>
-    <p><a id="dash" href="#" target="_blank">เปิด Dashboard →</a> &nbsp;·&nbsp; <a id="gostui" href="#" target="_blank">GOST config UI →</a></p>
-  </div>
-  </div>
+    <section class="card" id="after" aria-labelledby="afterTitle">
+      <h2 id="afterTitle">หลังแฟลช</h2>
+      <ol class="steps">
+        <li><span class="step-n">2</span><div>
+          <h3>ต่อ WiFi บ้าน (STA)</h3>
+          <ol>
+            <li>เชื่อมต่อ WiFi <code>ESP32_NAT_Router</code> (เปิด ไม่มีรหัส) ด้วยมือถือหรือโน้ตบุ๊ก มือถือส่วนใหญ่จะเด้งหน้าตั้งค่าขึ้นมาเอง</li>
+            <li>ถ้าไม่เด้ง ให้เปิด <a href="http://192.168.4.1" target="_blank" rel="noopener noreferrer">http://192.168.4.1</a></li>
+            <li>ใส่ชื่อ/รหัส WiFi บ้าน (อินเทอร์เน็ตไทย) แล้วกด <b>Save &amp; Reboot</b></li>
+          </ol>
+          <p class="note">บอร์ดนี้คือ “ปลายทางออกเน็ต” ลูกค้าที่ต่อผ่าน VPS จะออกเน็ตด้วย IP ของ WiFi บ้านที่ตั้งไว้ตรงนี้</p>
+        </div></li>
+        <li><span class="step-n">3</span><div>
+          <h3>ต่อ VPS เองอัตโนมัติ</h3>
+          <p>firmware ฝังข้อมูลเซิร์ฟเวอร์ไว้แล้ว (TLS ยืนยันด้วยใบรับรองที่ฝังในบอร์ด) ต่อ WiFi บ้านได้เมื่อไร บอร์ดจะต่อไปหา VPS เอง</p>
+          <p>เมื่อ WiFi บ้านใช้งานได้ บอร์ดจะปิด <code>ESP32_NAT_Router</code> และหน้าตั้งค่า (ตั้งแต่ 2.4.22 ไม่มีหน้าเว็บจัดการแล้ว) และเปิดกลับเองถ้า WiFi บ้านหลุดนานกว่า 90 วินาที เพื่อให้ตั้ง WiFi ใหม่ได้ บน C3 Super Mini ไฟ LED สีน้ำเงินจะติดเมื่อต่อ WiFi บ้านได้</p>
+        </div></li>
+        <li><span class="step-n">4</span><div>
+          <h3>ดูสถานะและจัดการผู้ใช้</h3>
+          <p>Dashboard → Devices (ตาม MAC address): online / offline, IP ทางออก, ปริมาณใช้งาน, เวอร์ชัน firmware และชิป บอร์ดที่ต่อ VPS แล้วอัปเดตหรือถอยเวอร์ชันผ่าน Update FW ได้โดยไม่ต้องเสียบสาย</p>
+          <p class="links"><a id="dash" href="#" target="_blank" rel="noopener noreferrer">เปิด Dashboard ↗</a><a id="gostui" href="#" target="_blank" rel="noopener noreferrer">GOST config UI ↗</a></p>
+        </div></li>
+      </ol>
+    </section>
   </main>
 
-  <div class="card" id="changelog" hidden>
-    <h2><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4H5v17h14V4h-3M9 3h6v4H9zM8 12h8M8 16h6"/></svg>เวอร์ชันทั้งหมด (ใหม่สุดอยู่บน)</h2>
-    <p class="muted">เลือกเวอร์ชันไหนก็ได้จากช่อง “เวอร์ชัน firmware” ด้านบน รวมถึงถอยกลับไปเวอร์ชันเก่า บอร์ดที่ต่อ VPS อยู่แล้วอัปเดต/ถอยเวอร์ชันผ่าน Dashboard → Devices → Update FW ได้โดยไม่ต้องเสียบสาย</p>
-    <div id="rels"></div>
-  </div>
+  <section class="card" id="versions" aria-labelledby="versionsTitle" hidden>
+    <div class="section-head">
+      <h2 id="versionsTitle">เวอร์ชันทั้งหมด</h2>
+      <p>ใหม่สุดอยู่บน กดที่แถวเพื่อดูรายละเอียด แฟลชเวอร์ชันเก่าเพื่อถอยกลับได้</p>
+    </div>
+    <div class="rels" id="rels"></div>
+  </section>
 
-  <footer>
-    ESP32 Proxy Platform • firmware จาก <a href="https://github.com/martin-ger/esp32_nat_router" target="_blank">esp32_nat_router</a> (MIT) + rproxy component
-  </footer>
+  <footer>ESP32 Proxy Platform • firmware จาก <a href="https://github.com/martin-ger/esp32_nat_router" target="_blank" rel="noopener noreferrer">esp32_nat_router</a> (MIT) + rproxy component</footer>
 </div>
 
 <script>
-  // Prefill GOST UI link if provided via ?gostui= or a known default.
+  // Dashboard / GOST UI links: ?dash= and ?gostui= override the defaults.
   const params = new URLSearchParams(location.search);
-  const gostui = params.get('gostui') || 'https://gost-ui.jbacteam.com';
-  document.getElementById('gostui').href = gostui;
-  document.getElementById('dash').href = params.get('dash') || location.origin.replace('//flash.','//admin.');
+  const dash = params.get('dash') || location.origin.replace('//flash.', '//admin.');
+  document.getElementById('dash').href = dash;
+  document.getElementById('dashTop').href = dash;
+  document.getElementById('gostui').href = params.get('gostui') || 'https://gost-ui.jbacteam.com';
 
-  // Versions: picker (every archived release can be USB-flashed = rollback),
-  // the version line and the changelog all come from firmware/releases.json.
-  const STATUS = { testing: 'กำลังทดสอบ', legacy: 'รุ่นเก่า' };
-  function h(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-  fetch('firmware/releases.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).then(idx => {
+  // Versions: the picker (every archived release can be USB-flashed = rollback), the release card
+  // and the history all come from firmware/releases.json (written by tools/fw_release.py).
+  const STATUS = { testing: ['กำลังทดสอบ', 'warn'], legacy: ['รุ่นเก่า', 'off'], stable: ['เสถียร', ''] };
+  const BOARD = { esp32s3: 'ESP32-S3', esp32c3: 'ESP32-C3', esp32c6: 'ESP32-C6' };
+  const h = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const targetsOf = r => Object.keys(r.targets || { esp32s3: 1 });   // releases before 2.4.22 are S3-only
+  const size = r => r.size ? (r.size / 1048576).toFixed(2) + ' MB' : '';
+  const CARET = '<svg class="caret" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
+
+  fetch('firmware/releases.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(idx => {
     if (!idx || !idx.releases || !idx.releases.length) return;
-    const sel = document.getElementById('fwver'), note = document.getElementById('fwnote');
+    const sel = document.getElementById('fwver'), detail = document.getElementById('fwdetail');
     const latest = idx.releases.find(r => r.version === idx.latest) || idx.releases[0];
-    const describe = r => [r.title, r.notes].filter(Boolean).join(' — ');
-    sel.options[0].textContent = 'ล่าสุด: ' + latest.version + (latest.title ? ' · ' + latest.title : '') + ' (แนะนำ)';
-    sel.options[0].dataset.notes = describe(latest);
-    note.textContent = describe(latest);
+    const tags = r => [
+      r.version === idx.latest ? '<span class="chip ok">ล่าสุด · แนะนำ</span>'
+        : STATUS[r.status] && STATUS[r.status][0] ? '<span class="chip ' + STATUS[r.status][1] + '">' + STATUS[r.status][0] + '</span>' : '',
+      ...targetsOf(r).map(t => '<span class="chip off">' + h(BOARD[t] || t) + '</span>'),
+    ].join('');
+    const byManifest = new Map([['manifest.json', latest]]);
+
+    sel.options[0].textContent = 'ล่าสุด: ' + latest.version + ' (แนะนำ)';
     for (const r of idx.releases) {
       const o = document.createElement('option');
       o.value = r.manifest;
-      o.textContent = r.version + (r.title ? ' · ' + r.title : '') +
-        (r.version === idx.latest ? ' (ล่าสุด)' : STATUS[r.status] ? ' (' + STATUS[r.status] + ')' : '');
-      o.dataset.notes = describe(r);
+      o.textContent = r.version + (r.version === idx.latest ? ' (ล่าสุด)' : STATUS[r.status] && STATUS[r.status][0] ? ' (' + STATUS[r.status][0] + ')' : '');
       sel.appendChild(o);
+      byManifest.set(r.manifest, r);
     }
-    sel.addEventListener('change', () => {
+    function show() {
+      const r = byManifest.get(sel.value) || latest;
       document.getElementById('installBtn').setAttribute('manifest', sel.value);
-      note.textContent = sel.selectedOptions[0].dataset.notes || '';
+      detail.className = 'release' + (r.version !== idx.latest && r.status === 'testing' ? ' testing' : '');
+      detail.innerHTML = '<div class="release-head"><span class="mono">' + h(r.version) + '</span>' + tags(r) + '</div>' +
+        (r.title ? '<p class="release-title">' + h(r.title) + '</p>' : '') +
+        (r.notes ? '<p class="release-notes">' + h(r.notes) + '</p>' : '') +
+        '<p class="release-meta">' + [r.protocol && 'protocol ' + h(r.protocol), r.built && 'build ' + h(r.built), size(r)].filter(Boolean).join(' · ') + '</p>';
+    }
+    sel.addEventListener('change', show);
+    show();
+    document.getElementById('fwline').textContent = 'เวอร์ชันแนะนำ: ' + latest.version + (latest.title ? ' · ' + latest.title : '') +
+      ' • บอร์ด: ' + targetsOf(latest).map(t => BOARD[t] || t).join(' / ');
+
+    const rels = document.getElementById('rels');
+    rels.innerHTML = idx.releases.map((r, i) =>
+      '<details class="rel"' + (i === 0 ? ' open' : '') + '><summary><span class="mono">' + h(r.version) + '</span><span class="tags">' + tags(r) + '</span>' +
+      '<span class="t">' + h(r.title || '') + '</span><span class="d">' + h((r.built || '').replace(/\s\d\d:\d\d:\d\d$/, '')) + '</span>' + CARET + '</summary>' +
+      '<div class="rel-body">' + (r.notes ? '<p>' + h(r.notes) + '</p>' : '') +
+      '<p class="release-meta">' + [r.protocol && 'protocol ' + h(r.protocol), r.built && 'build ' + h(r.built), size(r)].filter(Boolean).join(' · ') + '</p>' +
+      '<button type="button" class="sec" data-pick="' + h(r.manifest) + '">เลือกเวอร์ชันนี้เพื่อติดตั้ง</button></div></details>'
+    ).join('');
+    rels.addEventListener('click', e => {
+      const b = e.target.closest('[data-pick]');
+      if (!b) return;
+      sel.value = b.dataset.pick;
+      show();
+      document.getElementById('install').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      sel.focus({ preventScroll: true });
     });
-
-    // which boards a release has an image for (releases before 2.4.22 are S3-only)
-    const BOARD = { esp32s3: 'ESP32-S3', esp32c3: 'ESP32-C3' };
-    const targetsOf = r => Object.keys(r.targets || { esp32s3: 1 });
-    const boards = r => targetsOf(r).map(t => BOARD[t] || t).join(' / ');
-    document.getElementById('fwline').textContent = 'เวอร์ชันล่าสุด: ' + latest.version +
-      (latest.title ? ' · ' + latest.title : '') + ' • บอร์ด: ' + boards(latest);
-
-    document.getElementById('rels').innerHTML = idx.releases.map(r => {
-      const badges = [
-        r.version === idx.latest ? '<span class="pill latest">ล่าสุด · แนะนำ</span>' : '',
-        r.version !== idx.latest && STATUS[r.status] ? '<span class="pill ' + h(r.status) + '">' + STATUS[r.status] + '</span>' : '',
-        '<span class="pill">' + h(r.protocol) + '</span>',
-        ...targetsOf(r).map(t => '<span class="pill">' + h(BOARD[t] || t) + '</span>'),
-      ].join(' ');
-      return '<div class="rel"><div class="rel-head"><b>' + h(r.version) + '</b> ' + badges + '</div>' +
-        (r.title ? '<p><b>' + h(r.title) + '</b></p>' : '') +
-        (r.notes ? '<p class="muted">' + h(r.notes) + '</p>' : '') +
-        '<div class="meta">build ' + h(r.built || '') + ' · ' + (r.size ? (r.size / 1048576).toFixed(2) + ' MB' : '') + '</div></div>';
-    }).join('');
-    document.getElementById('changelog').hidden = false;
+    document.getElementById('versions').hidden = false;
   }).catch(() => {});
-
-  function esc(s){ return String(s).replace(/[^\w.\-:@]/g,''); }
-  function render(){
-    if(!document.getElementById('host')) return;
-    const host = esc(document.getElementById('host').value);
-    const port = esc(document.getElementById('port').value);
-    const token = document.getElementById('token').value.trim();
-    const pool = esc(document.getElementById('pool').value);
-    document.getElementById('cmds').textContent =
-      `rproxy server ${host} ${port}\n` +
-      `rproxy token ${token || '<YOUR_TOKEN>'}\n` +
-      `rproxy pool ${pool}\n` +
-      `rproxy enable\n` +
-      `rproxy status`;
-  }
-  function copyCmds(){
-    navigator.clipboard.writeText(document.getElementById('cmds').textContent);
-  }
-  ['host','port','token','pool'].forEach(id => { const el=document.getElementById(id); if(el) el.addEventListener('input', render); });
-  if(document.getElementById('cmds')) render();
 </script>
 </body>
 </html>
