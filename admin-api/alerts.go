@@ -237,8 +237,10 @@ func (s *server) observeActivity(nodes []brokerNode, brokerOK bool, now time.Tim
 					}
 					add("node.battery_low", severity, "node", n.MAC, fmt.Sprintf("%s battery %.2f V", name, *bat), map[string]any{"battery_v": math.Round(*bat*100) / 100})
 				}
-			} else if prev, ok := prevAlerts[batteryKey]; ok && !n.Online {
-				// a board that went offline on a low battery keeps the warning until it reports again
+			} else if prev, ok := prevAlerts[batteryKey]; ok && !freshStats(n, now) {
+				// Offline, or no recent STATS: unknown is not a recharge, and
+				// clearing here would re-raise (and re-email) on the next sample.
+				// A fresh sample without a battery reading does clear it.
 				next[batteryKey] = prev
 			}
 		}

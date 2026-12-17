@@ -42,6 +42,13 @@ func TestFreshPower(t *testing.T) {
 	if bat, sol := freshPower(n, now); bat == nil || *bat != 3.9 || sol == nil || *sol != 5.4 {
 		t.Fatalf("fresh sample: %v %v", bat, sol)
 	}
+	// The sampler's clock is read before the broker fetch, so a frame that
+	// arrives in between carries a stamp just after "now"; it is fresh.
+	ahead := n
+	ahead.Stats = &nodeStats{At: now.Add(2 * time.Second).Format(time.RFC3339), BatteryV: volts(3.9)}
+	if bat, _ := freshPower(ahead, now); bat == nil {
+		t.Fatal("a sample stamped just after the sampler clock was dropped")
+	}
 	stale := n
 	stale.Stats = &nodeStats{At: now.Add(-121 * time.Second).Format(time.RFC3339), BatteryV: volts(3.9)}
 	offline := n
@@ -146,18 +153,25 @@ func TestBatteryLowAlert(t *testing.T) {
 	now := time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC)
 	key := "node.battery_low:aa:bb"
 	step := 0
-	observe := func(online bool, v *float64) (activeAlert, bool) {
+	// observeAt samples once; stats is nil (no STATS) or built from the sampler clock.
+	observeAt := func(online bool, stats func(at time.Time) *nodeStats) (activeAlert, bool) {
 		step++
 		at := now.Add(time.Duration(step) * time.Minute)
 		n := brokerNode{MAC: "aa:bb", Online: online, RemoteIP: "1.2.3.4"}
-		if v != nil {
-			n.Stats = &nodeStats{At: at.Format(time.RFC3339), BatteryV: v}
+		if stats != nil {
+			n.Stats = stats(at)
 		}
 		s.observeActivity([]brokerNode{n}, true, at)
 		s.activity.mu.RLock()
 		defer s.activity.mu.RUnlock()
 		a, ok := s.activity.alerts[key]
 		return a, ok
+	}
+	observe := func(online bool, v *float64) (activeAlert, bool) {
+		if v == nil {
+			return observeAt(online, nil)
+		}
+		return observeAt(online, func(at time.Time) *nodeStats { return &nodeStats{At: at.Format(time.RFC3339), BatteryV: v} })
 	}
 	if _, ok := observe(true, volts(3.8)); ok {
 		t.Fatal("healthy battery raised an alert")
@@ -175,14 +189,36 @@ func TestBatteryLowAlert(t *testing.T) {
 	if _, ok = observe(false, nil); !ok {
 		t.Fatal("an offline board lost its low-battery warning")
 	}
+	// Online but no recent STATS (stale, or not sent yet) is unknown, not a recharge.
+	if _, ok = observe(true, nil); !ok {
+		t.Fatal("a board without STATS lost its low-battery warning")
+	}
+	if _, ok = observeAt(true, func(at time.Time) *nodeStats {
+		return &nodeStats{At: at.Add(-10 * time.Minute).Format(time.RFC3339), BatteryV: volts(3.9)}
+	}); !ok {
+		t.Fatal("a stale sample cleared the low-battery warning")
+	}
+	// A frame stamped just after the sampler clock still counts as a reading.
+	if _, ok = observeAt(true, func(at time.Time) *nodeStats {
+		return &nodeStats{At: at.Add(2 * time.Second).Format(time.RFC3339), BatteryV: volts(3.45)}
+	}); !ok {
+		t.Fatal("a sample stamped after the sampler clock cleared the warning")
+	}
 	if _, ok = observe(true, volts(3.65)); ok {
 		t.Fatal("recharged battery still alerting")
+	}
+	if _, ok = observe(true, volts(3.40)); !ok {
+		t.Fatal("a second low battery did not alert")
+	}
+	// A fresh report without a battery reading: the sense wire was removed.
+	if _, ok = observeAt(true, func(at time.Time) *nodeStats { return &nodeStats{At: at.Format(time.RFC3339)} }); ok {
+		t.Fatal("alert kept after the board stopped reporting a battery")
 	}
 	var raised, cleared int
 	s.store.DB().QueryRow(`SELECT COUNT(*) FROM events WHERE kind='alert.raised' AND subject_id=?`, key).Scan(&raised)
 	s.store.DB().QueryRow(`SELECT COUNT(*) FROM events WHERE kind='alert.cleared' AND subject_id=?`, key).Scan(&cleared)
-	if raised != 1 || cleared != 1 {
-		t.Fatalf("one raise and one clear expected, got %d/%d", raised, cleared)
+	if raised != 2 || cleared != 2 {
+		t.Fatalf("two raises and two clears expected, got %d/%d", raised, cleared)
 	}
 	if _, ok := operationalAlertTitles["node.battery_low"]; !ok {
 		t.Fatal("ops email has no title for the battery alert")
