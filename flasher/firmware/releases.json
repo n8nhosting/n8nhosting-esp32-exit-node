@@ -2,6 +2,37 @@
   "latest": "2.4.21-mux1.2",
   "releases": [
     {
+      "version": "2.4.26",
+      "reports": "2.4.26-s3",
+      "protocol": "mux1",
+      "built": "Dec 18 2026 03:18:22",
+      "added": "2026-12-18",
+      "size": 1322304,
+      "sha256": "123d7497a4c04656c486ec7148fa15cb2d0a3697a4a8e93823e46bb734744898",
+      "url": "firmware/releases/2.4.26/esp32s3/esp32_nat_router.bin",
+      "manifest": "firmware/releases/2.4.26/manifest.json",
+      "targets": {
+        "esp32c3": {
+          "url": "firmware/releases/2.4.26/esp32c3/esp32_nat_router.bin",
+          "size": 1252144,
+          "sha256": "7c3fbcf039522e1e74a76ca2badbd9b379a568b950184c7b1a8d0f66558465e1",
+          "built": "Dec 18 2026 03:19:58",
+          "reports": "2.4.26-c3"
+        },
+        "esp32s3": {
+          "url": "firmware/releases/2.4.26/esp32s3/esp32_nat_router.bin",
+          "size": 1322304,
+          "sha256": "123d7497a4c04656c486ec7148fa15cb2d0a3697a4a8e93823e46bb734744898",
+          "built": "Dec 18 2026 03:18:22",
+          "reports": "2.4.26-s3"
+        }
+      },
+      "title": "วัดแรงดันแบต 18650 / โซลาร์เซลล์ + รีสตาร์ทเองเมื่อ relay ค้าง",
+      "notes": "รุ่นทดสอบ: บอร์ดส่ง batmv/solmv ทุก 30 วินาทีเมื่อต่อสายวัดผ่านตัวแบ่งแรงดัน (S3: GPIO 15 แบต / 16 โซลาร์, C3: GPIO 3 / 4) ถ้าบอร์ดรับไฟจาก DC-DC เข้าขา 5V ต้องเดินสายวัดเพิ่มจากขั้ว + ของแบตก่อนเข้า DC-DC (ดู docs/BATTERY_SOLAR.md) ขาที่ไม่ได้ต่ออะไรจะไม่ส่งค่า ปรับเทียบด้วยคำสั่ง power cal ใน console มีรวมงานเดิมของ 2.4.26: รีบูตเมื่อ relay loop ไม่ทำงาน 2 นาที, ตัด link ที่เขียนไม่ออก 30 วินาที, S3 รายงานอุณหภูมิ/ความกดอากาศ BMP280 ต้อง deploy broker และ admin-api ชุดนี้ก่อนจึงจะเห็นค่าบน dashboard ยังไม่ได้ทดสอบบนบอร์ดจริง latest/stable ไม่เปลี่ยน",
+      "status": "testing",
+      "commit": "73f14be"
+    },
+    {
       "version": "2.4.25",
       "reports": "2.4.25-s3",
       "protocol": "mux1",

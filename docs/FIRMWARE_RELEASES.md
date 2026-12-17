@@ -28,7 +28,7 @@ the build directory's target (a C3 bin in the S3 folder). The dashboard sends
 the per-chip string as the OTA target version, so a push is only "ok" when the
 board comes back reporting exactly that.
 
-**2.4.26 (not yet archived)** restarts a board whose relay loop has made no
+**2.4.26 (testing)** restarts a board whose relay loop has made no
 pass for 2 minutes and fails a broker-link write that has moved no byte for
 30 s, so a stuck board reconnects or reboots instead of staying "online" with
 dead customers. The S3 N16R8 build also reports a room sensor in `STATS`: a
