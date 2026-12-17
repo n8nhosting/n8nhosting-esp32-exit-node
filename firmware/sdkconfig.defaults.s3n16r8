@@ -55,6 +55,11 @@ CONFIG_ESP_WIFI_RX_BA_WIN=32
 # Every STATS sample carries room temperature, pressure and the chip temperature.
 CONFIG_RPROXY_ENV_SENSOR=y
 
+# --- battery / solar voltages (2.4.26): dividers on GPIO 15 (18650 cell, 100k+100k)
+# and GPIO 16 (solar panel, 200k over 100k); "power" on the console calibrates.
+# Unwired inputs are detected and left out, so boards without a sense wire send nothing.
+CONFIG_RPROXY_POWER_MON=y
+
 # Outgoing TLS records up to 16 KB (default 4 KB): a full DATA frame
 # (RPROXY_RELAY_BUF + 8-byte header) goes out as one record, a quarter of the
 # per-record AES/HMAC and syscall work. Costs ~12 KB more internal RAM for

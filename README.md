@@ -30,6 +30,9 @@ dashboard shows in the Devices table's **Health** cell; uptime is carried by
 the broker between reports, so it is right for older firmware too. From
 2.4.26 an S3 also adds the chip's temperature and, with a BMP280/BME280 module
 on SDA GPIO 8 / SCL GPIO 9 (3V3, GND), room temperature and air pressure.
+With resistor dividers on GPIO 15 / 16 (C3: GPIO 3 / 4) it also reports an 18650 cell's and a
+solar panel's voltage, charted per board and alerted below 3.5 V; see
+[docs/BATTERY_SOLAR.md](docs/BATTERY_SOLAR.md) for the wiring.
 
 ```
  customer abroad                         VPS (Coolify)                         home

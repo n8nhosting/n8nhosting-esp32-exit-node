@@ -40,6 +40,8 @@ type observerLive struct {
 type nodeBucket struct {
 	samples, online            int
 	up, down, ok, errs, active int64
+	batSum, solSum             float64 // volts, averaged per bucket into metrics_power
+	batN, solN                 int
 }
 type metricsBucket struct {
 	samples                                          int
@@ -225,6 +227,16 @@ func (s *server) sampleTelemetry(now time.Time) {
 			if n.Active > nb.active {
 				nb.active = n.Active
 			}
+			if bat, sol := freshPower(n, now); bat != nil || sol != nil {
+				if bat != nil {
+					nb.batSum += *bat
+					nb.batN++
+				}
+				if sol != nil {
+					nb.solSum += *sol
+					nb.solN++
+				}
+			}
 			if prev, ok := t.previousNodes[n.MAC]; ok {
 				nb.up += counterDelta(n.BytesUp, prev.BytesUp, reset)
 				nb.down += counterDelta(n.BytesDown, prev.BytesDown, reset)
@@ -289,6 +301,17 @@ func (s *server) flushMetricsLocked(now time.Time) error {
 				if err != nil {
 					return err
 				}
+				if n.batN > 0 || n.solN > 0 {
+					avg := func(sum float64, count int) any {
+						if count == 0 {
+							return nil
+						}
+						return sum / float64(count)
+					}
+					if _, err := c.ExecContext(context.Background(), `INSERT INTO metrics_power VALUES (?,?,?,?,?)`, ts, "5m", mac, avg(n.batSum, n.batN), avg(n.solSum, n.solN)); err != nil {
+						return err
+					}
+				}
 			}
 			for user, n := range b.usersBytes {
 				if n <= 0 {
@@ -323,13 +346,14 @@ func (s *server) maintainMetrics(now time.Time) error {
 			`INSERT OR REPLACE INTO metrics_node SELECT (ts/3600)*3600,'1h',mac,AVG(online_frac),SUM(bytes_up),SUM(bytes_down),SUM(dials_ok),SUM(dials_err),MAX(active_max) FROM metrics_node WHERE step='5m' AND ts<? GROUP BY ts/3600,mac`,
 			`INSERT OR REPLACE INTO metrics_fleet SELECT (ts/3600)*3600,'1h',AVG(nodes_online),AVG(nodes_total),AVG(mux_links),AVG(users_total),AVG(users_seated),AVG(users_connected),AVG(users_over_quota),AVG(users_expired),SUM(bytes_up),SUM(bytes_down),SUM(dials_ok),SUM(dials_err) FROM metrics_fleet WHERE step='5m' AND ts<? GROUP BY ts/3600`,
 			`INSERT OR REPLACE INTO metrics_user SELECT (ts/3600)*3600,'1h',username,SUM(bytes) FROM metrics_user WHERE step='5m' AND ts<? GROUP BY ts/3600,username`,
+			`INSERT OR REPLACE INTO metrics_power SELECT (ts/3600)*3600,'1h',mac,AVG(battery_v),AVG(solar_v) FROM metrics_power WHERE step='5m' AND ts<? GROUP BY ts/3600,mac`,
 		}
 		for _, q := range queries {
 			if _, err := c.ExecContext(context.Background(), q, hour); err != nil {
 				return err
 			}
 		}
-		for _, table := range []string{"metrics_node", "metrics_fleet", "metrics_user"} {
+		for _, table := range []string{"metrics_node", "metrics_fleet", "metrics_user", "metrics_power"} {
 			if _, err := c.ExecContext(context.Background(), `DELETE FROM `+table+` WHERE (step='5m' AND ts<?) OR (step='1h' AND ts<?)`, fineCut, old); err != nil {
 				return err
 			}
@@ -344,6 +368,8 @@ var metricFields = map[string][]metricField{
 	"fleet": {{"nodes_online", "avg"}, {"nodes_total", "avg"}, {"mux_links", "avg"}, {"users_total", "avg"}, {"users_seated", "avg"}, {"users_connected", "avg"}, {"users_over_quota", "avg"}, {"users_expired", "avg"}, {"bytes_up", "sum"}, {"bytes_down", "sum"}, {"dials_ok", "sum"}, {"dials_err", "sum"}},
 	"node":  {{"online_frac", "avg"}, {"bytes_up", "sum"}, {"bytes_down", "sum"}, {"dials_ok", "sum"}, {"dials_err", "sum"}, {"active_max", "max"}},
 	"user":  {{"bytes", "sum"}},
+	// id = board MAC; volts, NULL where a board reported no voltage (dark panel, unwired input)
+	"power": {{"battery_v", "avg"}, {"solar_v", "avg"}},
 }
 
 type metricRow struct {
@@ -357,6 +383,9 @@ type metricAgg struct {
 }
 
 func (a *metricAgg) add(v float64) {
+	if math.IsNaN(v) { // a NULL column: nothing observed
+		return
+	}
 	a.sum += v
 	if a.count == 0 || v > a.max {
 		a.max = v
@@ -414,7 +443,7 @@ func (s *server) readMetricRows(entity, id string, fields []metricField, from, t
 	}
 	q := `SELECT ts,step,` + strings.Join(names, ",") + ` FROM metrics_` + entity + ` WHERE ts>=? AND ts<?`
 	args := []any{from, to}
-	if entity == "node" {
+	if entity == "node" || entity == "power" {
 		q += ` AND mac=?`
 		args = append(args, strings.ToLower(id))
 	}
@@ -430,12 +459,19 @@ func (s *server) readMetricRows(entity, id string, fields []metricField, from, t
 	out := []metricRow{}
 	for rows.Next() {
 		r := metricRow{values: make([]float64, len(fields))}
+		cols := make([]sql.NullFloat64, len(fields))
 		dest := []any{&r.ts, &r.step}
-		for i := range r.values {
-			dest = append(dest, &r.values[i])
+		for i := range cols {
+			dest = append(dest, &cols[i])
 		}
 		if err := rows.Scan(dest...); err != nil {
 			return nil, err
+		}
+		for i, c := range cols {
+			r.values[i] = math.NaN()
+			if c.Valid {
+				r.values[i] = c.Float64
+			}
 		}
 		out = append(out, r)
 	}

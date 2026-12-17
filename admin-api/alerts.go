@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"net/http"
 	"sort"
 	"sync"
@@ -225,6 +226,20 @@ func (s *server) observeActivity(nodes []brokerNode, brokerOK bool, now time.Tim
 			}
 			if n.Online && kind != "dedicated" && capacity <= 0 {
 				add("device.unmeasured", "info", "device", n.MAC, name+" needs a capacity measurement", nil)
+			}
+			batteryKey := "node.battery_low:" + n.MAC
+			if bat, _ := freshPower(n, now); bat != nil {
+				_, wasLow := prevAlerts[batteryKey]
+				if *bat < batteryLowV || (wasLow && *bat < batteryClearV) {
+					severity := "warn"
+					if *bat < batteryCriticalV {
+						severity = "critical"
+					}
+					add("node.battery_low", severity, "node", n.MAC, fmt.Sprintf("%s battery %.2f V", name, *bat), map[string]any{"battery_v": math.Round(*bat*100) / 100})
+				}
+			} else if prev, ok := prevAlerts[batteryKey]; ok && !n.Online {
+				// a board that went offline on a low battery keeps the warning until it reports again
+				next[batteryKey] = prev
 			}
 		}
 		a.nodes = seen

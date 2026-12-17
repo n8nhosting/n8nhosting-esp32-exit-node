@@ -28,6 +28,15 @@ for step, width, start, stop in [('1h',3600,now-30*86400,now-48*3600), ('5m',300
         for i,mac in enumerate(macs):
             db.execute('INSERT OR REPLACE INTO metrics_node VALUES(?,?,?,?,?,?,?,?,?)', (ts,step,mac,0 if i==2 else 1,up//8,down//8,22,1 if i==1 else 0,2 if i==1 else 4))
         db.execute('INSERT OR REPLACE INTO metrics_user VALUES(?,?,?,?)', (ts,step,'customer-office',up+down))
+# Battery/solar history (2.4.26 dividers): board 1 on a Bangkok day/night solar cycle, board 5 draining
+# with no panel. Solar is NULL in the dark, as a board leaves a dark panel out.
+battery = 3.95
+for k, ts in enumerate(range(now//300*300-86400, now//300*300, 300)):
+    hour = ((ts + 7*3600) % 86400) / 3600
+    sun = math.sin((hour-6)/12*math.pi) if 6 < hour < 18 else 0.0
+    battery = min(4.15, battery + 0.012) if sun > 0.3 else max(3.3, battery - 0.0025)
+    db.execute('INSERT OR REPLACE INTO metrics_power VALUES(?,?,?,?,?)', (ts,'5m',macs[0],round(battery,3),round(3.2+3.0*sun,2) if sun > 0.05 else None))
+    db.execute('INSERT OR REPLACE INTO metrics_power VALUES(?,?,?,?,?)', (ts,'5m',macs[4],round(3.62-0.21*k/287,3),None))
 for i,(kind,severity,subject,message) in enumerate([
     ('node.offline','warn',macs[2],'บ้านลูกค้าออฟไลน์ disconnected'),
     ('node.ota_failed','error',macs[5],'Firmware rolled back on ย้อนกลับเวอร์ชันเดิม'),

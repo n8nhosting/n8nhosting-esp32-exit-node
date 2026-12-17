@@ -125,7 +125,7 @@ func TestMarketingV7MigrationAtomic(t *testing.T) {
 	var version, enabled int
 	db.QueryRow(`SELECT MAX(version) FROM schema_version`).Scan(&version)
 	db.QueryRow(`SELECT enabled FROM users WHERE username='existing'`).Scan(&enabled)
-	if version != 8 || enabled != 1 {
+	if version != len(migrations) || enabled != 1 {
 		t.Fatal(version, enabled)
 	}
 	var cfg string

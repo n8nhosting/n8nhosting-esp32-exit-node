@@ -112,6 +112,61 @@ config RPROXY_ENV_SCL
     depends on RPROXY_ENV_SENSOR
     default 9
 
+config RPROXY_POWER_MON
+    bool "Report battery and solar voltages (ADC + resistor dividers) in STATS"
+    default n
+    help
+        A low-priority task reads two ADC inputs every 30 s, each fed through
+        a resistor divider, and each STATS sample carries the voltages before
+        the dividers: batmv= (an 18650 cell) and solmv= (the solar panel).
+        Never wire a cell (4.2 V) or a panel straight to a pin: 3.3 V max.
+        An input with nothing wired is detected with the pad's pull-down and
+        left out, so boards without a battery report nothing. The console
+        command "power" shows the readings and sets or calibrates the divider
+        ratios (stored in NVS). Enabled for the S3 N16R8 and C3 Super Mini
+        builds. A board powered through a DC-DC converter on its 5V pin
+        cannot see its battery otherwise: the sense wire taps the cell's +
+        before the converter, and the grounds are common.
+
+config RPROXY_POWER_BAT_GPIO
+    int "Battery voltage divider GPIO (-1 = none)"
+    depends on RPROXY_POWER_MON
+    range -1 48
+    default 3 if IDF_TARGET_ESP32C3
+    default 15
+    help
+        An ADC-capable pin. S3: GPIO 1-10 (ADC1) or 11-20 (ADC2; WiFi shares
+        ADC2, so a reading retries while WiFi holds it); default 15. C3:
+        GPIO 0-4 (ADC1 only; ADC2 is not usable on the C3); default 3, free
+        on the Super Mini (2, 8 and 9 are strapping/LED/BOOT).
+
+config RPROXY_POWER_BAT_RATIO
+    int "Battery divider ratio x1000 ((R_top + R_bottom) / R_bottom)"
+    depends on RPROXY_POWER_MON
+    range 1000 20000
+    default 2000
+    help
+        2000 = two equal resistors, e.g. 100k + 100k: 4.2 V at the cell is
+        2.1 V at the pin. "power div bat <ratio>" or "power cal bat <volts>"
+        overrides it per board.
+
+config RPROXY_POWER_SOL_GPIO
+    int "Solar panel voltage divider GPIO (-1 = none)"
+    depends on RPROXY_POWER_MON
+    range -1 48
+    default 4 if IDF_TARGET_ESP32C3
+    default 16
+
+config RPROXY_POWER_SOL_RATIO
+    int "Solar divider ratio x1000 ((R_top + R_bottom) / R_bottom)"
+    depends on RPROXY_POWER_MON
+    range 1000 20000
+    default 3000
+    help
+        3000 = e.g. 200k over 100k: a 6 V panel's open-circuit 7.5 V is
+        2.5 V at the pin (the pin reads up to about 3.1 V, so 9 V panels
+        at most). A 12 V panel (up to 22 V) needs about 8 (e.g. 680k/100k).
+
 config RPROXY_TEST_HEAPTRACE
     bool "Test builds only: trace the heap and dump freed records on corruption"
     default n

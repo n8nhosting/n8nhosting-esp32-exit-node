@@ -54,6 +54,8 @@ func TestDashboardServesDeviceEditor(t *testing.T) {
 		`<th>Health</th>`,                // uptime + RAM/CPU/flash in one cell (no 14th column)
 		`n.stats`,                        // the broker's STATS sample (firmware 2.4.23+)
 		`s.room_temp_c`,                  // S3 room sensor reading in the Health cell (2.4.26+)
+		`powerLine(s)`,                   // battery/solar volts in the Health cell (2.4.26+)
+		`entity=power`,                   // the drawer's voltage history for boards with dividers
 		`fmtAgo(n.last_seen)`,            // an offline board says when it was last seen
 		`id="rowmenu"`,                   // one shared popover for every row's "more" button
 		`role="menu"`,                    // ... which is a real menu for keyboard and screen readers

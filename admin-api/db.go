@@ -97,6 +97,11 @@ var migrations = []string{
 	// v8: operator-controlled public metadata and typed tracking IDs, disabled by default.
 	`CREATE TABLE marketing_settings (id INTEGER PRIMARY KEY CHECK(id=1),config TEXT NOT NULL,updated_at TEXT NOT NULL);
 	 INSERT INTO marketing_settings(id,config,updated_at) VALUES(1,'{"enabled":false,"analytics":{},"seo":{}}','');`,
+	// v9: battery/solar history for boards with power dividers (firmware 2.4.26+). Rows
+	// exist only while a board reports a voltage; NULL is "not reported in this bucket".
+	`CREATE TABLE metrics_power (
+	 ts INTEGER NOT NULL, step TEXT NOT NULL, mac TEXT NOT NULL, battery_v REAL, solar_v REAL,
+	 PRIMARY KEY(step,mac,ts));`,
 }
 
 // openDB opens (creating if needed) the database at path and migrates it to

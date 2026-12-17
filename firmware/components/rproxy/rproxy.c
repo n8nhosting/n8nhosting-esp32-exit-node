@@ -22,6 +22,7 @@
 #include "ota_transfer.h"
 #include "link_guard.h"
 #include "env_sensor.h"
+#include "power_monitor.h"
 #include "sdkconfig.h"
 #include <limits.h>
 
@@ -761,6 +762,13 @@ static bool health_send(link_t *l)
         n += rproxy_env_append(line, sizeof(line), &env, esp_timer_get_time());
     }
 #endif
+#if CONFIG_RPROXY_POWER_MON
+    if (n > 0 && n < (int)sizeof(line)) {
+        rproxy_power_t pw;
+        power_monitor_snapshot(&pw);
+        n += rproxy_power_append(line, sizeof(line), &pw, esp_timer_get_time());
+    }
+#endif
     if (n <= 0 || n >= (int)sizeof(line)) return true;   /* cannot happen; never drop the link for it */
     return frame_send(l, F_STATS, 0, line, (uint16_t)n);
 }
@@ -1300,6 +1308,9 @@ esp_err_t rproxy_init(void)
 #if CONFIG_RPROXY_ENV_SENSOR
     env_sensor_start();
 #endif
+#if CONFIG_RPROXY_POWER_MON
+    power_monitor_start();
+#endif
     ESP_LOGI(TAG, "init: enabled=%d host=%s:%u pool=%u tls=%d mac=%s fw=%s",
              s_cfg.enabled, s_cfg.host, s_cfg.port, s_cfg.pool, s_cfg.use_tls, s_mac, s_fw);
     if (s_cfg.enabled && s_cfg.host[0] && s_cfg.token[0]) start_pool();
@@ -1495,4 +1506,7 @@ void rproxy_register_console(void)
         .argtable = &rp_args,
     };
     ESP_ERROR_CHECK(esp_console_cmd_register(&cmd));
+#if CONFIG_RPROXY_POWER_MON
+    power_monitor_register_console();
+#endif
 }

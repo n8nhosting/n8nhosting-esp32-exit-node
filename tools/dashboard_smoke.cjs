@@ -118,6 +118,14 @@ async function noPageOverflow(page) {
     current:healthCell({mac:'new-c3',firmware:'2.4.23-c3',online:true,uptime_sec:22,link_since:new Date().toISOString()}),
     unknown:ispCell('<img src=x onerror=invalid>'),
     awn:ispBrand('Advanced Wireless Network Company Limited').id,
+    charging:powerLine({battery_v:3.92,solar_v:5.6}),
+    low:powerLine({battery_v:3.41}),
+    critical:powerLine({battery_v:3.2,solar_v:1.1}),
+    odd:powerLine({battery_v:8.1}),
+    none:powerLine({heap_free:1}),
+    pct:[3.0,3.27,3.92,4.2,4.4].map(batteryPct),
+    truenet:['TRUENET','TrueNet','TRUE-AS-AP','True Online','trueinternet'].map(name=>ispBrand(name)?.id),
+    trueish:ispBrand('Truestream Networks'),
     similar:ispBrand('NTT Communications')
   }));
   assert.match(hints.old,/Update to 2\.4\.23/);
@@ -125,14 +133,20 @@ async function noPageOverflow(page) {
   assert.match(hints.current,/Waiting for RAM \/ CPU report/);
   assert.ok(!hints.current.includes('does not report'));
   assert.ok(!hints.unknown.includes('<img'));
-  assert.equal(hints.awn,'ais');assert.equal(hints.similar,null);
+  assert.match(hints.charging,/Battery 3\.92 V · ≈66% · Solar 5\.6 V · charging/);assert.match(hints.charging,/class="muted"/);
+  assert.match(hints.low,/Battery 3\.41 V · ≈2% · no solar input/);assert.match(hints.low,/class="warn"/);
+  assert.match(hints.critical,/class="bad"/);assert.ok(!hints.critical.includes('charging'));
+  assert.match(hints.odd,/check the divider/);assert.equal(hints.none,'');assert.deepEqual(hints.pct,[0,0,66,100,100]);
+  const powerRows=await page.locator('#dtbl .power-line').allInnerTexts();
+  assert.equal(powerRows.length,2);assert.ok(powerRows.some(t=>t.includes('Battery 3.92 V')));assert.equal(await page.locator('#dtbl .power-line .warn').count(),1);
+  assert.equal(hints.awn,'ais');assert.deepEqual(hints.truenet,['true','true','true','true','true']);assert.equal(hints.trueish,null);assert.equal(hints.similar,null);
   const fallback=await page.evaluate(async()=>{
     const box=document.createElement('span');box.innerHTML=ispCell('Advanced Wireless Network Company Limited');document.body.appendChild(box);
     const img=box.querySelector('img');const failed=new Promise(resolve=>img.addEventListener('error',resolve,{once:true}));img.src='/isp/not-present.svg';await failed;
     const result={name:box.textContent,hidden:getComputedStyle(img).display==='none'};box.remove();return result;
   });
   assert.equal(fallback.name,'AIS');assert.equal(fallback.hidden,true);
-  ok('five local ISP logos, legal-name aliases, escaped unknown fallback and firmware-aware health hints');
+  ok('five local ISP logos, legal-name aliases (TRUENET), escaped unknown fallback, firmware-aware health hints and battery/solar lines');
   if(process.argv.includes('--isp-only')){
     await page.screenshot({path:path.join(out,'devices-isp-desktop.png'),fullPage:true});
     fs.writeFileSync(path.join(out,'isp-acceptance.json'),JSON.stringify({passed:checks,browser:await browser.version()},null,2));return;
@@ -151,7 +165,9 @@ async function noPageOverflow(page) {
   await first.locator('.device-title').click();
   await page.locator('#ddrawer:not([hidden])').waitFor();
   await page.locator('#ddHistory .chart').waitFor();
-  assert.equal(await page.locator('#ddBody .drawer-section:visible').count(),10);
+  const drawerPower=await page.evaluate(()=>hasPower(window._devs?.[drawerMAC]));
+  assert.equal(await page.locator('#ddBody .drawer-section:visible').count(),10+(drawerPower?1:0));
+  if(drawerPower){await page.locator('#ddPower .chart').first().waitFor();assert.match(await page.locator('#ddPower').innerText(),/Battery: last \d\.\d\d V · lowest/);}
   assert.equal(await page.locator('#ddrawer [role="tab"]').count(),0);
   await page.locator('#ddDanger button').last().focus();
   await page.keyboard.press('Tab');

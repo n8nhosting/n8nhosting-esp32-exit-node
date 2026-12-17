@@ -54,6 +54,9 @@ type nodeStats struct {
 	RoomTempC   *float64 `json:"room_temp_c,omitempty"`
 	PressureHPa *float64 `json:"pressure_hpa,omitempty"`
 	ChipTempC   *float64 `json:"chip_temp_c,omitempty"`
+	// battery (18650) and solar input in volts (2.4.26+): absent when not wired, solar also when dark
+	BatteryV *float64 `json:"battery_v,omitempty"`
+	SolarV   *float64 `json:"solar_v,omitempty"`
 }
 
 // brokerNode mirrors the broker's /nodes JSON.

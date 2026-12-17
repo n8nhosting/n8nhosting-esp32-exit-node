@@ -36,6 +36,9 @@ type nodeStats struct {
 	RoomTempC   *float64 `json:"room_temp_c,omitempty"`
 	PressureHPa *float64 `json:"pressure_hpa,omitempty"`
 	ChipTempC   *float64 `json:"chip_temp_c,omitempty"`
+	// battery (18650) and solar input before their dividers, volts; nil when not wired
+	BatteryV *float64 `json:"battery_v,omitempty"`
+	SolarV   *float64 `json:"solar_v,omitempty"`
 }
 
 // node is one ESP32 exit device, identified by its WiFi STA MAC address.

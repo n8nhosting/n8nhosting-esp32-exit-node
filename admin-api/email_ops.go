@@ -30,6 +30,7 @@ var operationalAlertTitles = map[string]string{
 	"node.ota_failed":           "Firmware update failed",
 	"node.ota_stalled":          "Firmware update not confirmed",
 	"node.ip_changed":           "Board public IP changed",
+	"node.battery_low":          "Board battery low",
 	"device.slot_mismatch":      "Board routing differs from saved settings",
 	"device.unmeasured":         "Board capacity needs measurement",
 }

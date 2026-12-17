@@ -61,3 +61,8 @@ CONFIG_LWIP_TCP_SND_BUF_DEFAULT=16384
 # --- board: blue LED on GPIO8, lit when the pin is low ---
 CONFIG_LED_GPIO_DEFAULT=8
 CONFIG_LED_LOWACTIVE_DEFAULT=y
+
+# --- battery / solar voltages (2.4.26): dividers on GPIO 3 (18650 cell, 100k+100k)
+# and GPIO 4 (solar panel, 200k over 100k), both ADC1; "power" on the console calibrates.
+# Unwired inputs are detected and left out, so boards without a sense wire send nothing.
+CONFIG_RPROXY_POWER_MON=y

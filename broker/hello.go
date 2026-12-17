@@ -79,6 +79,7 @@ func parseHelloOpts(f []string) helloOpts {
 //	streams=<open mux streams>
 //	rssi=<-127..0 dBm>                                    optional, firmware 2.4.25+
 //	tempc=<centi degC> press=<Pa> chiptempc=<centi degC>  optional, S3 room sensor (2.4.26+)
+//	batmv=<mV> solmv=<mV>                                 optional, battery/solar dividers (2.4.26+)
 func parseStats(s string) (st nodeStats, ok bool) {
 	st.CPUPct = -1
 	for _, tok := range strings.Fields(s) {
@@ -96,6 +97,13 @@ func parseStats(s string) (st nodeStats, ok bool) {
 		if dst, lo, hi := sensorField(&st, k); dst != nil {
 			if value, err := strconv.ParseInt(v, 10, 32); err == nil && value >= lo && value <= hi {
 				f := float64(value) / 100
+				*dst, ok = &f, true
+			}
+			continue
+		}
+		if dst := powerField(&st, k); dst != nil {
+			if value, err := strconv.ParseUint(v, 10, 32); err == nil && value >= 1 && value <= maxPowerMV {
+				f := float64(value) / 1000
 				*dst, ok = &f, true
 			}
 			continue
@@ -150,4 +158,21 @@ func sensorField(st *nodeStats, k string) (dst **float64, lo, hi int64) {
 		return &st.ChipTempC, -4000, 12500
 	}
 	return nil, 0, 0
+}
+
+// maxPowerMV bounds a divider input: the ADC pin reads up to ~3.1 V and a
+// divider ratio is at most 20, so nothing a board measures exceeds 62 V; a
+// cell or a panel the operator can wire stays far below that.
+const maxPowerMV = 62000
+
+// powerField maps a battery/solar key (millivolts before the divider) to its
+// field, stored in volts. A board leaves out an input that is not wired.
+func powerField(st *nodeStats, k string) **float64 {
+	switch k {
+	case "batmv":
+		return &st.BatteryV
+	case "solmv":
+		return &st.SolarV
+	}
+	return nil
 }

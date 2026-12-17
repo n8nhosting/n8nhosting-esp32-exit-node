@@ -41,6 +41,22 @@ broker keeps only values a BMP280 or the chip can produce and reports them as
 the chip temperature and looks for the module again every 5 minutes; the C3
 build leaves the sensor task out.
 
+The S3 and C3 builds read an 18650 cell (S3 GPIO 15, C3 GPIO 3) and a solar
+panel (S3 GPIO 16, C3 GPIO 4; the C3's pins are ADC1), each through a resistor
+divider; a board powered by a DC-DC converter on its 5V pin needs this sense
+wire from the cell's + before the converter (defaults x2.0 for 100k/100k and x3.0 for
+200k over 100k; `power cal bat|sol <volts>` or `power div` on the console
+stores a per-board ratio in NVS). Every 30 s it adds `batmv=` / `solmv=`
+(millivolts before the divider). An input with nothing wired is found with the
+pad's pull-down and left out, so a board without a battery sends neither; a
+dark panel reads 0 V and is left out too. The S3's GPIO 15/16 are ADC2, which
+WiFi shares: a read retries while WiFi holds it. The broker reports `battery_v` /
+`solar_v`; admin-api keeps 5-minute averages in `metrics_power`
+(`/api/metrics?entity=power&id=<mac>`) and raises `node.battery_low` below
+3.5 V (critical below 3.3 V, clears above 3.6 V). The Health cell shows
+"Battery 3.92 V · ≈66% · Solar 5.6 V · charging" and the device drawer a
+24-hour battery/solar chart. Wiring: [BATTERY_SOLAR.md](BATTERY_SOLAR.md).
+
 **2.4.24 (testing)** yields for 100 ms when the console returns NULL/EOF.
 ESP-IDF 5.5.2's USB-Serial/JTAG VFS returns a read error immediately when no
 USB host is attached; the previous main console loop retried without blocking.

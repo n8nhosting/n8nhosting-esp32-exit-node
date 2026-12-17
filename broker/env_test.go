@@ -46,3 +46,36 @@ func TestStatsRoomSensorBounds(t *testing.T) {
 		t.Fatal("an invalid sensor value alone must not become a sample")
 	}
 }
+
+// A board with dividers on its ADC pins adds the battery and solar voltages
+// in millivolts; the broker reports volts, and a dark panel is simply absent.
+func TestStatsPowerFields(t *testing.T) {
+	st, ok := parseStats("heap=140000 cpu=12 tempc=2508 batmv=3968 solmv=5512")
+	if !ok || st.HeapFree != 140000 || st.RoomTempC == nil {
+		t.Fatalf("power fields broke the sample: %+v", st)
+	}
+	if st.BatteryV == nil || *st.BatteryV != 3.968 || st.SolarV == nil || *st.SolarV != 5.512 {
+		t.Fatalf("power values: %+v", st)
+	}
+	data, _ := json.Marshal(st)
+	for _, want := range []string{`"battery_v":3.968`, `"solar_v":5.512`} {
+		if !strings.Contains(string(data), want) {
+			t.Fatalf("JSON %s lacks %s", data, want)
+		}
+	}
+	if st, _ = parseStats("heap=1 batmv=3702"); st.BatteryV == nil || st.SolarV != nil {
+		t.Fatalf("night: battery only: %+v", st)
+	}
+	for _, token := range []string{"", " batmv=0", " batmv=-1", " batmv=3.9", " batmv=x", " batmv=62001", " solmv=0", " solmv=99999999999"} {
+		st, ok := parseStats("heap=140000" + token)
+		if !ok || st.BatteryV != nil || st.SolarV != nil || st.HeapFree != 140000 {
+			t.Fatalf("invalid/absent %q: %+v", token, st)
+		}
+		if data, _ := json.Marshal(st); strings.Contains(string(data), "battery") || strings.Contains(string(data), "solar") {
+			t.Fatalf("unknown power values must be omitted: %s", data)
+		}
+	}
+	if _, ok := parseStats("batmv=0"); ok {
+		t.Fatal("an invalid power value alone must not become a sample")
+	}
+}
